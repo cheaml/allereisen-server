@@ -3,6 +3,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__.'/capture-time.php';
 require_once __DIR__.'/trip-manual-dates.php';
+require_once __DIR__.'/personal-pages.php';
 $action=$_GET['action'] ?? ''; $userId=(int)($_SESSION['user_id']??0);
 // Read-only requests retain authentication data but must not block login or
 // other requests while waiting for OneDrive images on the same session.
@@ -77,10 +78,13 @@ if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   $fields=str_replace(['COALESCE(t.starts_on,','COALESCE(t.ends_on,'],['COALESCE('.$manualStart.'t.starts_on,','COALESCE('.$manualEnd.'t.ends_on,'],$fields);
   if($manualDates)$fields.=',t.manual_starts_on,t.manual_ends_on';
   $orderBy="COALESCE({$manualStart}t.starts_on,$firstPhoto,t.created_at) DESC";
-  $visibility=trip_visibility_sql($db,$userId);
+  // Personal travel page (?person=anna): only that person's trips; who may see which trip stays the same.
+  $person=isset($_GET['person'])?personal_page($db,$config,(string)$_GET['person']):null;
+  if(isset($_GET['person'])&&!$person)json(['error'=>'Diese Reiseseite gibt es nicht.'],404);
+  $visibility=trip_visibility_sql($db,$userId).($person?personal_page_filter($person):'');
   if(user_is_admin($db,$userId)){$q=$db->query("SELECT $fields FROM trips t WHERE $visibility ORDER BY $orderBy");}
   else {$allTrips=($_SESSION['auth_method']??'microsoft')==='microsoft'?1:0;$q=$db->prepare("SELECT $fields FROM trips t JOIN users u ON u.id=? WHERE $visibility AND (($allTrips=1 AND t.user_id=u.id) OR (?=1 AND EXISTS(SELECT 1 FROM all_trips_guest_access a WHERE LOWER(a.email)=LOWER(u.email))) OR EXISTS(SELECT 1 FROM trip_guest_access a WHERE a.trip_id=t.id AND LOWER(a.email)=LOWER(u.email))) ORDER BY $orderBy");$q->execute([$userId,$allTrips]);}
-  json(['trips'=>$q->fetchAll()]);
+  json(['trips'=>$q->fetchAll()]+($person?['person'=>['slug'=>$person['slug'],'name'=>$person['name']]]:[]));
 }
 if ($action==='map-stops' && $_SERVER['REQUEST_METHOD']==='GET') {
   $tripDateField=trip_manual_dates_supported($db)?'t.manual_starts_on':'NULL';
@@ -89,11 +93,15 @@ if ($action==='map-stops' && $_SERVER['REQUEST_METHOD']==='GET') {
   $allTripsGrant.=($_SESSION['auth_method']??'')==='microsoft'?'t.user_id='.(int)$userId.' OR ':'';
   $guestFilter=user_is_admin($db,$userId)?'':' AND ('.$allTripsGrant.'EXISTS(SELECT 1 FROM trip_guest_access a JOIN users u ON LOWER(a.email)=LOWER(u.email) WHERE a.trip_id=t.id AND u.id='.(int)$userId.'))';
   $guestFilter.=' AND '.trip_visibility_sql($db,$userId);
+  // Personal travel page map (?person=anna): only that person's trips.
+  $person=isset($_GET['person'])?personal_page($db,$config,(string)$_GET['person']):null;
+  if(isset($_GET['person'])&&!$person)json(['error'=>'Diese Reiseseite gibt es nicht.'],404);
+  if($person)$guestFilter.=personal_page_filter($person);
   $stops=$db->query("SELECT s.id,s.trip_id,s.name,s.latitude,s.longitude,s.starts_at,t.title AS trip_title,$tripDateField AS trip_starts_on,(SELECT m.id FROM media_items m WHERE m.stop_id=s.id AND m.media_type='photo' ORDER BY m.taken_at LIMIT 1) AS preview_id,t.updated_at AS trip_updated,s.position AS map_position FROM trip_stops s JOIN trips t ON t.id=s.trip_id WHERE 1=1$guestFilter")->fetchAll();
   $mainLocations=$db->query("SELECT CONCAT('main-location-',t.id) AS id,t.id AS trip_id,t.main_location AS name,t.main_latitude AS latitude,t.main_longitude AS longitude,t.starts_on AS starts_at,t.title AS trip_title,$tripDateField AS trip_starts_on,NULL AS preview_id,t.updated_at AS trip_updated,0 AS map_position FROM trips t WHERE t.main_location IS NOT NULL AND t.main_location<>'' AND t.main_latitude IS NOT NULL AND t.main_longitude IS NOT NULL AND NOT EXISTS(SELECT 1 FROM trip_stops s WHERE s.trip_id=t.id AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL)$guestFilter")->fetchAll();
   $items=array_merge($stops,$mainLocations);
   usort($items,static fn(array $a,array $b):int=>strcmp((string)$b['trip_updated'],(string)$a['trip_updated']) ?: ((int)$a['map_position']<=> (int)$b['map_position']));
-  json(['stops'=>$items]);
+  json(['stops'=>$items]+($person?['person'=>['slug'=>$person['slug'],'name'=>$person['name']]]:[]));
 }
 if (in_array($action,['ai-day-summary','ai-proposals'],true)) json(['error'=>'KI-Texte werden auf dieser Website nicht erzeugt.'],410);
 $input=json_decode(file_get_contents('php://input'),true) ?: [];

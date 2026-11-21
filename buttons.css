@@ -21,7 +21,7 @@ html:root body :is(.import-card,.trip-management-body,.native-trip-recording) > 
 html:root body :is(.import-card,.trip-management-body,.native-trip-recording) > [hidden]:not(#_):not(#__){display:none!important}
 
 /* Disclosure topics (e.g. "Ganze Reise bearbeiten" › Titel, Texte & Teilnehmer; sync lists): same grey fill and green tint as further actions. */
-html:root body :is(.trip-management,.trip-management-section,.native-sync-trip,.native-sync-backups,.native-sync-history,.website-difference) > summary:not(.native-journey-nav *):not(#_):not(#__):not(#___){
+html:root body :is(.trip-management,.trip-management-section,.native-sync-trip,.native-sync-backups,.native-sync-history,.website-difference,.day-summary-edit) > summary:not(.native-journey-nav *):not(#_):not(#__):not(#___){
   min-height:44px!important;padding:11px 16px!important;border:0!important;border-radius:12px!important;
   background:var(--btn-fill)!important;color:var(--btn-tint)!important;box-shadow:none!important;
   font:600 15px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif!important;letter-spacing:0!important;text-transform:none!important}

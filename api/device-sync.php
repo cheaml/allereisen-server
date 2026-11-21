@@ -125,11 +125,15 @@ if($action==='account-delete'&&$_SERVER['REQUEST_METHOD']==='POST'){
 }
 if($action==='view-catalog'&&$_SERVER['REQUEST_METHOD']==='GET'){
     require_once __DIR__.'/trip-access.php';$views=[];
-    foreach($db->query('SELECT id,user_id FROM trips ORDER BY updated_at DESC,id')->fetchAll() as $trip){
+    $hasSource=device_sync_has_column($db,'trips','source_provider');
+    foreach($db->query('SELECT id,user_id'.($hasSource?',source_provider':'').' FROM trips ORDER BY updated_at DESC,id')->fetchAll() as $trip){
         if(!trip_can_read($db,$owner,(string)$trip['id']))continue;
         $view=device_sync_export($db,(int)$trip['user_id'],(string)$trip['id'],true);
         $view['trip']['source']=['provider'=>1,'accountId'=>'server-read','rootId'=>'server-view:'.$trip['id'],'label'=>'Serverreise'];
         $view['metadata'][$trip['id'].'/trip/'.$trip['id']]['read_only']=true;
+        // 0.5: the app offers "Zum Bearbeiten auf dieses Gerät laden" only on the account's own trips.
+        // Same trips as action=catalog (own OneDrive trips), so loading one always finds it there.
+        $view['metadata'][$trip['id'].'/trip/'.$trip['id']]['own']=((int)$trip['user_id']===(int)$owner)&&(!$hasSource||$trip['source_provider']==='onedrive');
         $views[]=$view;
     }
     $q=$db->prepare('SELECT display_name AS displayName,email FROM users WHERE id=?');$q->execute([$owner]);

@@ -47,6 +47,9 @@ function automation_catalog_import(PDO $db,int $owner,array $trip,array $record,
             $db->commit();return $mapped['trip_id'];
         }
         $q=$db->prepare('SELECT user_id FROM trips WHERE id=? FOR UPDATE');$q->execute([$trip['id']]);$tripOwner=$q->fetchColumn();
+        // 0.4.2: a trip the automation already filled and the person deleted since is never made again (a later photo of
+        // its time, e.g. of a trip recording, would otherwise bring it back with the same name and only that photo).
+        if($tripOwner===false&&!empty($trip['made']))throw new RuntimeException('trip_deleted');
         if($tripOwner===false){$q=$db->prepare(isset($tripColumns['source_provider'])?"INSERT INTO trips(id,user_id,title,source_provider,source_folder) VALUES(?,?,?,'onedrive',?)":"INSERT INTO trips(id,user_id,title,source_folder) VALUES(?,?,?,?)");$q->execute([$trip['id'],$owner,$trip['title'],$trip['source_folder']]);
             // The owner's own camera photos: a new automatic trip starts with the owner as participant (only at creation,
             // so a participant removed later is never added again).

@@ -56,6 +56,11 @@ function device_sync_resolve_folder(PDO $db,array $config,int $owner,array $inpu
     if(!$item||!isset($item['folder']))throw new RuntimeException('Der OneDrive-Quellordner ist nicht mehr zugänglich.',422);
     $input['_verifiedOriginalRootId']=$root.$range;$input['trip']['source']['rootId']=device_sync_folder_path($item).$range;return $input;
 }
+// 0.4.2: a trip made while its recording still runs grows with it (same folder and start, a later end).
+function device_sync_range_extends(string $before,string $after): bool {
+    if(!preg_match('/^(.+)\|range:(\d{1,12})-(\d{1,12})$/D',$before,$old)||!preg_match('/^(.+)\|range:(\d{1,12})-(\d{1,12})$/D',$after,$new))return false;
+    return $old[1]===$new[1]&&$old[2]===$new[2]&&(int)$new[3]>=(int)$old[3];
+}
 function device_sync_folder_path(array $item): string {
     $parent=(string)($item['parentReference']['path']??'');$at=strpos($parent,'root:');
     if($at===false)throw new RuntimeException('Bitte einen Unterordner in OneDrive als Reisequelle auswählen.',422);
@@ -104,7 +109,7 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
         foreach(['trip_stops','media_items','trip_day_summaries','trip_manual_routes'] as $table){$q=$db->prepare('SELECT trip_id FROM '.$table.' WHERE trip_id=? FOR UPDATE');$q->execute([$id]);$q->fetchAll();}
         $before=device_sync_export($db,$owner,$id);
         if(!hash_equals($before['revision'],(string)($input['revision']??'')))throw new RuntimeException('Die Webreise wurde inzwischen geändert. Es wurde nichts überschrieben. Bitte zuerst die Webversion prüfen.',409);
-        if($before['trip']['source']['rootId']!==$root&&$before['trip']['source']['rootId']!==($input['_verifiedOriginalRootId']??null))throw new RuntimeException('Die feste OneDrive-Quelle darf beim Aktualisieren nicht geändert werden.',422);
+        if($before['trip']['source']['rootId']!==$root&&$before['trip']['source']['rootId']!==($input['_verifiedOriginalRootId']??null)&&!device_sync_range_extends((string)$before['trip']['source']['rootId'],(string)$root))throw new RuntimeException('Die feste OneDrive-Quelle darf beim Aktualisieren nicht geändert werden.',422);
         $backupId=uuid();$q=$db->prepare('INSERT INTO device_sync_backups(id,trip_id,user_id,revision,device_label,payload) VALUES(?,?,?,?,?,?)');$q->execute([$backupId,$id,$owner,$before['revision'],mb_substr((string)($input['deviceLabel']??'App'),0,100),json_encode($before,JSON_THROW_ON_ERROR)]);
         foreach($before['trip']['media'] as $m)$oldIds[$m['reference']['originalReference']]=$m['reference']['id'];
         // Keep the trip row, its owner, guests and invitations intact.

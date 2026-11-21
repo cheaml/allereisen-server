@@ -683,6 +683,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
         finally { saveIntro.disabled = false; }
       };
       basics.body.append(titleLabel, title, saveTitle, introLabel, intro, saveIntro);
+      autoSaveField(title, saveTitle); autoSaveField(intro, saveIntro);
       const participantsLabel = document.createElement('label'); participantsLabel.className = 'trip-participants-label'; participantsLabel.textContent = 'TEILNEHMER DER REISE';
       const participants = document.createElement('textarea'); participants.className = 'trip-participants-input'; participants.rows = 3; participants.placeholder = 'Zum Beispiel: Alex, Kim und Familie'; participants.value = trip.participants || '';
       const saveParticipants = document.createElement('button'); saveParticipants.className = 'edit-link'; saveParticipants.textContent = 'Teilnehmer speichern';
@@ -695,7 +696,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
         } catch { alert('Die Teilnehmer konnten nicht gespeichert werden.'); }
         finally { saveParticipants.disabled = false; }
       };
-      basics.body.append(participantsLabel, participants, saveParticipants);
+      basics.body.append(participantsLabel, participants, saveParticipants); autoSaveField(participants, saveParticipants, { allowEmpty: true });
       const inviteLabel = document.createElement('label'); inviteLabel.className = 'trip-participants-label'; inviteLabel.textContent = 'Gast einladen';
       const inviteEmail = document.createElement('input'); inviteEmail.type = 'email'; inviteEmail.className = 'trip-main-location-input'; inviteEmail.placeholder = 'gast@example.com'; inviteEmail.autocomplete = 'email';
       const sendInvite = document.createElement('button'); sendInvite.className = 'edit-link'; sendInvite.textContent = 'Einladung per E-Mail senden';
@@ -999,6 +1000,7 @@ async function initializeAuthenticatedArchive() {
     render();
     return;
   }
+  preparePersonalPageLink();
   prepareWebsiteGuestLink();
   try {
     const sessionResponse = await apiFetch('./api/api.php?action=session', { credentials: 'same-origin', cache: 'no-store' });
@@ -1041,6 +1043,15 @@ async function initializeAuthenticatedArchive() {
   }
 }
 
+// Personal travel page: a subdomain such as anna.reisen.example.org forwards to ?reisen=anna.
+// The page itself is #reisen/anna; it is remembered across the sign-in like a shared trip.
+function preparePersonalPageLink() {
+  const params = new URLSearchParams(location.search), slug = (params.get('reisen') || '').toLowerCase();
+  if (!params.has('reisen')) return;
+  params.delete('reisen');
+  const hash = /^[a-z0-9-]{1,40}$/.test(slug) ? '#reisen/' + slug : location.hash;
+  history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + hash);
+}
 function prepareWebsiteGuestLink() {
   const params = new URLSearchParams(location.search), supplied = params.get('invite-trip');
   let pending = supplied;
@@ -1071,11 +1082,14 @@ document.addEventListener('click', event => {
 }, true);
 
 let worldMapRenderVersion = 0;
+// Personal travel page map (#reisen/anna/karte): the world map shows only this person's trips.
+let worldMapPerson = null;
+const personalPageNames = new Map();
 async function loadWorldMapStops() {
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await apiFetch('./api/api.php?action=map-stops', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await apiFetch('./api/api.php?action=map-stops' + (worldMapPerson ? '&person=' + encodeURIComponent(worldMapPerson) : ''), { credentials: 'same-origin', cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       numberTripStations(data.stops||[]);
@@ -1820,10 +1834,13 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   // from the top. A window snaps to full, half (head line or map strip, stays until the next station) or gone; it
   // leaves by itself after its time or when pushed up. A tap on the photo lets the slideshow go on meanwhile.
   let textGlass = null, mapGlass = null, pendingDayInfo = null;
+  // Day map in this slideshow: not by itself at first; once opened with "Tageskarte" it comes again with each new day,
+  // until it is pushed away or closed with the button (remembered only for this slideshow).
+  let mapWanted = false;
   const glassStack = document.createElement('div'); glassStack.className = 'media-glass-stack';
   const pullText = document.createElement('button'); pullText.type = 'button'; pullText.className = 'media-glass-pull'; pullText.setAttribute('aria-label', 'Text zur Station einblenden'); pullText.title = 'Text zur Station einblenden'; pullText.hidden = true;
   const updatePull = () => { pullText.hidden = !(textGlass && textGlass.state === 'hidden' && textGlass.inner.childElementCount && phase !== 'end'); };
-  const glassWindow = (label, halfPx, fullPx, { dragOnly = '', onRelease } = {}) => {
+  const glassWindow = (label, halfPx, fullPx, { dragOnly = '', onRelease, noHalf = false } = {}) => {
     const el = document.createElement('section'); el.className = 'media-glass'; el.setAttribute('aria-label', label);
     const inner = document.createElement('div'); inner.className = 'media-glass-inner';
     const grip = document.createElement('div'); grip.className = 'media-glass-grip'; grip.setAttribute('aria-hidden', 'true');
@@ -1857,6 +1874,8 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
       let target = reveal > (halfPx + full()) / 2 ? 'full' : reveal > halfPx / 2 ? 'half' : 'hidden';
       if (speed < -.8) target = w.state === 'full' && reveal > halfPx ? 'half' : 'hidden';
       if (speed > .8) target = 'full';
+      // Day map: pushed up it goes away completely (no half step); pulled down it opens fully.
+      if (noHalf && target === 'half') target = dy < 0 ? 'hidden' : 'full';
       if (target === 'hidden') w.close(false); else if (target === 'half') w.half(); else if (w.state !== 'full') w.open(w.total || 10000); else w.set('full');
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -1865,6 +1884,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   };
   const toolbar = document.createElement('div'); toolbar.className = 'media-slide-controls';
   toolbar.hidden = true;
+  let videoStrip = null, videoStripUpdate = () => {};
   let controlsTimer, mediaCaption, suppressTapUntil = 0;
   let photoSeconds=5;try{const saved=Number(localStorage.getItem('atlas-photo-seconds'));if(Number.isInteger(saved)&&saved>=3&&saved<=10)photoSeconds=saved;}catch{}
   const setControlsVisible = visible => {
@@ -1877,16 +1897,18 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   };
   const keepControlsVisible = () => {
     clearTimeout(controlsTimer);
-    if (!playing && !islandViewer) return;
+    // 0.4.2 (island): the bar leaves after 5 s while the slideshow runs; paused it stays.
+    if (!playing) return;
     controlsTimer = setTimeout(function hideControls() {
       if(dialog.querySelector('.media-photo-duration:focus')){keepControlsVisible();return;}
       if (islandViewer || (playing && !dialog.querySelector('button:focus-visible'))) setControlsVisible(false);
-    }, islandViewer ? 15000 : 5000);
+    }, 5000);
   };
   dialog.addEventListener('click', event => {
     if (Date.now() < suppressTapUntil) return;
     // A tap while the station text waits lets the slideshow go on (the window stays until its time is up).
-    if(islandViewer&&!event.target.closest('button,input,textarea,select,a,summary,.leaflet-container,.apple-map-host,.media-playback-island,.media-slide-controls,.media-zoom-island,.media-glass')&&!event.target.closest('video')?.controls){if(phase==='station'){phase='media';playing=true;}else playing=!playing;updatePlayback();setControlsVisible(true);}
+    if(islandViewer&&!event.target.closest('button,input,textarea,select,a,summary,.leaflet-container,.apple-map-host,.media-playback-island,.media-slide-controls,.media-zoom-island,.media-glass,.media-video-strip')&&!event.target.closest('video')?.controls){// 0.4.2: with the bar gone a tap only brings it back (the slideshow goes on, also from a waiting station text); with the bar shown a tap pauses or resumes.
+      const barGone=dialog.classList.contains('controls-hidden');if(phase==='station'){phase='media';playing=true;}else if(!barGone)playing=!playing;updatePlayback();setControlsVisible(true);}
     if (!islandViewer && event.target.closest('.media-slide-viewport, .media-slide-story')) setControlsVisible(true);
     if (!toolbar.hidden) keepControlsVisible();
   });
@@ -1963,8 +1985,8 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   dialog.append(toolbar);
   const mapToggle = control('🗺', () => {
     if (islandViewer && mapGlass) {
-      if (mapGlass.state === 'hidden') { renderGlassMap(); mapGlass.open(10000); mapToggle.setAttribute('aria-pressed', 'true'); }
-      else mapGlass.close(false);
+      if (mapGlass.state === 'hidden') { mapWanted = true; renderGlassMap(); mapGlass.open(10000); mapToggle.setAttribute('aria-pressed', 'true'); }
+      else { mapWanted = false; mapGlass.close(false); }
       setControlsVisible(true); return;
     }
     showMap = !showMap; mapToggle.setAttribute('aria-pressed', String(showMap)); mapToggle.setAttribute('aria-label', showMap ? 'Karte ausblenden' : 'Karte einblenden');
@@ -2024,21 +2046,32 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
       shareButton.onclick=()=>{playing=false;updatePlayback();keepControlsVisible();shareTrip(String(shareTripId)).catch(error=>alert(error.message));};
       playback.append(shareButton);
     }
-    // Map button in the bottom bar: the day map slides in as a glass window from the top.
-    mapToggle.setAttribute('aria-pressed','false');if(globalThis.ReiseIcons)ReiseIcons.apply(mapToggle,'map','Tageskarte einblenden');else mapToggle.setAttribute('aria-label','Tageskarte einblenden');
+    // Map button in the bottom bar ("Tageskarte", a toggle): the day map slides in as a glass window from the top.
+    mapToggle.setAttribute('aria-pressed','false');if(globalThis.ReiseIcons)ReiseIcons.apply(mapToggle,'map','Tageskarte');else mapToggle.setAttribute('aria-label','Tageskarte');
     playback.append(mapToggle);
-    // 0.4: "Übersicht" in the bar replaces the close button at the top: it ends the slideshow at the trip
-    // overview of the day being shown (Esc on the computer and the back gesture on the iPhone still close it).
-    const overviewTrip=items.find(item=>item?.tripId)?.tripId;
-    const overviewButton=document.createElement('button');overviewButton.type='button';overviewButton.className='media-overview-button';
-    if(globalThis.ReiseIcons)ReiseIcons.apply(overviewButton,'days','Übersicht');else{overviewButton.textContent='Übersicht';overviewButton.setAttribute('aria-label','Übersicht');}
-    overviewButton.onclick=()=>{const day=currentStop?stopDay(currentStop.starts_at):'';dialog.close();
-      if(overviewTrip&&typeof go==='function')go(`#trip/${encodeURIComponent(overviewTrip)}`+(day?`/day/${day}`:''));};
-    playback.append(overviewButton);
+    // 0.4.3: the slideshow is left with the close button (×) at the top right, always visible like in Photos;
+    // it returns to the page the slideshow was started from. (0.4 had "Übersicht" in the bar instead.)
     const barSpace=()=>{if(dialog.isConnected)dialog.style.setProperty('--slide-bar-space',Math.max(0,dialog.getBoundingClientRect().bottom-playback.getBoundingClientRect().top)+'px');};
     if(typeof ResizeObserver==='function'){const watch=new ResizeObserver(barSpace);watch.observe(dialog);watch.observe(playback);dialog.addEventListener('close',()=>watch.disconnect());}
     requestAnimationFrame(barSpace);
     if(!toolbar.children.length)toolbar.classList.add('media-empty-toolbar');
+    // 0.4.2: own video bar above the glass bar (the player's controls would take the slideshow's taps and swipes):
+    // elapsed time, a slider to wind to a place, length and sound on/off. It comes and goes with the glass bar.
+    videoStrip=document.createElement('div');videoStrip.className='media-video-strip';videoStrip.hidden=true;videoStrip.setAttribute('aria-label','Videosteuerung');
+    const elapsed=document.createElement('span'),length=document.createElement('span'),wind=document.createElement('input'),sound=document.createElement('button');
+    elapsed.className='media-video-time';length.className='media-video-time';wind.type='range';wind.min='0';wind.max='1000';wind.value='0';wind.setAttribute('aria-label','Videoposition');
+    sound.type='button';sound.className='media-video-sound';
+    const clock=value=>{if(!Number.isFinite(value)||value<0)return '0:00';const total=Math.floor(value);return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');};
+    let winding=false;
+    videoStripUpdate=()=>{const video=currentMedia instanceof HTMLVideoElement&&phase!=='day'&&phase!=='end'?currentMedia:null;videoStrip.hidden=!video;if(!video)return;
+      const duration=Number.isFinite(video.duration)?video.duration:0;elapsed.textContent=clock(video.currentTime);length.textContent=clock(duration);
+      if(!winding)wind.value=String(duration?Math.round(video.currentTime/duration*1000):0);
+      sound.innerHTML=video.muted?'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m16 9 5 6m0-6-5 6"/></svg>':'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+      sound.setAttribute('aria-label',video.muted?'Ton an':'Ton aus');sound.title=sound.getAttribute('aria-label');};
+    wind.addEventListener('input',()=>{winding=true;const video=currentMedia;if(video instanceof HTMLVideoElement&&Number.isFinite(video.duration)){video.currentTime=video.duration*Number(wind.value)/1000;elapsed.textContent=clock(video.currentTime);}keepControlsVisible();});
+    wind.addEventListener('change',()=>{winding=false;videoStripUpdate();});
+    sound.onclick=()=>{const video=currentMedia;if(video instanceof HTMLVideoElement){video.muted=!video.muted;videoStripUpdate();}keepControlsVisible();};
+    videoStrip.append(elapsed,wind,length,sound);dialog.append(videoStrip);
   }
   // Glass windows (island slideshows): the station text waits for reading (10 s, without text 3 s) unless a tap lets
   // the slideshow go on; the day map comes with the map button in the bar and leaves after 10 s.
@@ -2062,7 +2095,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     textGlass.open(shownFor);
     if (!byHand && texts.length) phase = 'station';
     // A new day brings its day map with the routes along (same time as the text); otherwise an open map follows the station.
-    if (mapGlass && info && !byHand) { renderGlassMap(); mapGlass.open(shownFor); mapToggle.setAttribute('aria-pressed', 'true'); }
+    if (mapGlass && info && !byHand && mapWanted) { renderGlassMap(); mapGlass.open(shownFor); mapToggle.setAttribute('aria-pressed', 'true'); }
     else if (mapGlass && mapGlass.state !== 'hidden') renderGlassMap();
   };
   let glassMapHost = null;
@@ -2079,8 +2112,9 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   };
   if (islandViewer) {
     textGlass = glassWindow('Text zur Station', 76, w => w.inner.scrollHeight + 2, { onRelease: () => { if (phase === 'station') { phase = 'media'; updatePlayback(); } } });
-    mapGlass = glassWindow('Tageskarte', 136, 320, { dragOnly: '.media-glass-title,.media-glass-grip', onRelease: state => {
+    mapGlass = glassWindow('Tageskarte', 136, 320, { dragOnly: '.media-glass-title,.media-glass-grip', noHalf: true, onRelease: (state, timed) => {
       mapToggle.setAttribute('aria-pressed', String(state !== 'hidden'));
+      if (state === 'hidden' && !timed) mapWanted = false; // pushed away: not again in this slideshow
       if (state === 'hidden') setTimeout(() => { if (mapGlass.state === 'hidden') removeGlassMap(); }, 450);
     } });
     glassStack.append(textGlass.el, mapGlass.el); dialog.append(glassStack, pullText);
@@ -2139,6 +2173,8 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
       video.oncanplay=()=>{clearVideoWait();videoStatus('');};
       video.addEventListener('playing',()=>{clearVideoWait();videoStatus('');});
       video.onerror = () => {clearVideoWait();if(currentMedia!==video)return;playing=false;updatePlayback();setControlsVisible(true);videoStatus(videoFailureText(),true);};
+      for (const type of ['timeupdate','loadedmetadata','durationchange','volumechange','play','pause']) video.addEventListener(type, () => { if (currentMedia === video) videoStripUpdate(); });
+      if (islandViewer) video.controls = false;
       currentMedia = video; viewport.append(video);
       if(nativeViewer&&globalThis.ReiseNativeVideo){
         queueMicrotask(()=>videoStatus('Video wird vorbereitet … Weiterwischen bleibt möglich.'));
@@ -2177,7 +2213,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     if (overlay) { phase = 'station'; storyDuration = stationText.trim() ? 10000 : 5000; }
     refreshMap();
     holdUntil = 0;
-    applyZoom(); updatePlayback();
+    applyZoom(); updatePlayback(); videoStripUpdate();
     viewport.onpointerdown = event => {
       if (zoom <= 1 || event.target.closest('button')) return;
       dragging = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop };
@@ -2221,6 +2257,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     show(entryIndex, stationIntro);
   };
   const showEnd = () => {
+    if (videoStrip) videoStrip.hidden = true;
     phase = 'end'; storyDuration = 10000; clearTimer(); stopCurrentMedia(); if (textGlass?.state !== 'hidden') textGlass?.close(true); if (mapGlass?.state !== 'hidden') mapGlass?.close(true); textOverlay('ENDE', 'media-slide-end');
     previous.disabled = false; next.disabled = true; next.hidden = !islandViewer; updatePlayback();
   };
@@ -2409,6 +2446,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   const firstDayStop = currentStop && allStops.find(stop => stopDay(stop.starts_at) === stopDay(currentStop.starts_at));
   const startsWithDay = initialIndex === 0 && firstDayStop && String(firstDayStop.id) === String(currentStop.id);
   if (!startsWithDay) show(index);
+  if (islandViewer) setControlsVisible(true); // starts the 5-second timer of the bar
   const handleViewerKey = event => {
     if (!dialog.open || event.target instanceof HTMLMediaElement || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
     if (event.key === 'ArrowLeft' && (islandViewer || !previous.disabled)) { event.preventDefault(); previous.onclick(); }
@@ -2524,6 +2562,12 @@ function render() {
       await Promise.race([globalThis.ReiseAppleMaps.hideAll(), new Promise(resolve => setTimeout(resolve, 150))]);
       if (renderFrame !== id) return;
     }
+    // 0.5.1: text typed just before swiping, going back or ending edit mode is saved before the page changes.
+    // At most 1.5 s: the text is on this device by then; the website transfer goes on by itself.
+    if (globalThis.autoSaveField?.dirty?.()) {
+      await Promise.race([globalThis.autoSaveField.flush(), new Promise(resolve => setTimeout(resolve, 1500))]);
+      if (renderFrame !== id) return;
+    }
     renderFrame = 0; renderPage();
   });
 }
@@ -2566,6 +2610,9 @@ function renderPage() {
   if (hash === '#hilfe') { helpMenu?.setAttribute('aria-current', 'page'); renderHelp(); return; }
   if (hash === '#admin') { go('#settings'); return; }
   if (hash === '#library') { library(); return; }
+  worldMapPerson = null;
+  const personal = hash.match(/^#reisen\/([a-z0-9-]{1,40})(\/karte)?$/);
+  if (personal) { if (personal[2]) { worldMapPerson = personal[1]; home(); } else personalLibrary(personal[1]); return; }
   if (hash === '#import' || (window.ReiseNativeUI && /^#import\/(local|onedrive)$/.test(hash))) { if (access.isAdmin || access.canImport) importer(); else go('#home'); return; }
   const day = hash.match(/^#trip\/([^/]+)\/day\/([^/]+)/);
   const station = hash.match(/^#trip\/([^/]+)\/(?:station|place)\/([^/]+)/);
@@ -2588,6 +2635,7 @@ function home(nativeReady = false) {
     page.append(bar); // "Einstellungen" is in the bottom menu of the app.
     mountWorldRecordingButton(bar);
   }else {/* website: "Einstellungen" is in the bottom menu */}
+  if (worldMapPerson && !window.ReiseNativeUI) page.append(personalMapBar(worldMapPerson));
   app.append(page); renderWorldMap();
 }
 // iPhone app: "Reise starten" / "Reise beenden" in the world map header starts or ends the trip recording
@@ -2635,6 +2683,7 @@ function mountWorldRecordingButton(bar) {
   };
   refresh();
   // Finished recordings without a trip yet: offered when the world map opens (at most every ten minutes).
+  ReiseRecording.live?.({ go }).catch(() => {});
   ReiseRecording.offer?.({ go }).then(shown => { if (shown !== true) ReiseRecording.shortReview?.({ go }); }).catch(() => {});
 }
 function renderArchiveConnectionStatus(page, rows, open) {
@@ -2723,14 +2772,20 @@ function renderJourneyDayStrip(page, tripId, days, currentDay) {
   else [...strip.children].slice(Math.max(0,days.indexOf(currentDay)-1),Math.max(0,days.indexOf(currentDay)-1)+3).forEach(schedule);
   if(current)schedule(current);
 }
-function library() {
-  if ((access.isAdmin || ownsAnyTrip()) && !window.ReiseWebUI) { administration(); return; }
-  app.replaceChildren(); headerTitle.textContent = access.isLocal ? 'LOKALE REISEN' : 'ALLE REISEN';
+function library(personal = null) {
+  if (!personal && (access.isAdmin || ownsAnyTrip()) && !window.ReiseWebUI) { administration(); return; }
+  app.replaceChildren(); headerTitle.textContent = personal ? 'REISESEITE' : access.isLocal ? 'LOKALE REISEN' : 'ALLE REISEN';
   const page = document.createElement('section'); page.className = 'library-page';
   page.innerHTML = '<div class="library-head"><div><p class="eyebrow">ÜBERSICHT</p><h1>' + (access.isLocal ? 'Lokale' : 'Alle') + ' <em>Reisen.</em></h1></div><span class="media-count"></span></div><div class="trip-grid"></div>';
   
+  if (personal) {
+    page.classList.add('personal-page'); page.querySelector('.eyebrow').textContent = 'REISESEITE'; page.querySelector('h1').textContent = 'Reisen von ' + personal.name;
+    const toMap = document.createElement('button'); toMap.type = 'button'; toMap.className = 'personal-switch'; toMap.textContent = 'Auf der Karte';
+    toMap.onclick = () => go('#reisen/' + personal.slug + '/karte'); page.querySelector('.library-head').append(toMap);
+  }
   renderWebAccountLine(page);
-  const records = trips(); page.querySelector('.media-count').textContent = records.length + ' REISEN';
+  const records = personal ? personal.records : trips(); page.querySelector('.media-count').textContent = records.length + ' REISEN';
+  if (personal && !records.length) { const empty = document.createElement('p'); empty.className = 'library-empty'; empty.textContent = 'Noch keine Reisen, die du sehen kannst.'; page.querySelector('.trip-grid').before(empty); }
   const searchHost=document.createElement('div');page.querySelector('.trip-grid').before(searchHost);
   for (const record of records) {
     const card = document.createElement('article'); card.className = 'trip-card';
@@ -2774,8 +2829,36 @@ function tripEditing(tripId) {
 function setTripEditing(tripId, enabled) {
   try { if (enabled) sessionStorage.setItem('reise-trip-editing', String(tripId)); else sessionStorage.removeItem('reise-trip-editing'); } catch {}
 }
+// Personal travel page (#reisen/anna): the trips of one person, with the same rights as on "Alle Reisen".
+async function personalLibrary(slug) {
+  const requested = location.hash;
+  app.replaceChildren(); headerTitle.textContent = 'REISESEITE';
+  let data;
+  try {
+    const response = await apiFetch('./api/api.php?action=trips&person=' + encodeURIComponent(slug), { credentials: 'same-origin', cache: 'no-store' });
+    data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(data.error || 'Die Reiseseite konnte nicht geladen werden.');
+  } catch (error) {
+    if (location.hash !== requested) return;
+    const message = document.createElement('p'); message.className = 'world-map-error'; message.textContent = error.message; app.replaceChildren(message); return;
+  }
+  if (location.hash !== requested) return;
+  // Trips that became visible since the archive was loaded are added, so the cards open as usual.
+  for (const record of data.trips || []) if (!remoteTrips.some(known => String(known.id) === String(record.id))) remoteTrips.push(record);
+  const ids = new Set((data.trips || []).map(record => String(record.id)));
+  const name = String(data.person?.name || slug); personalPageNames.set(slug, name);
+  library({ slug, name, records: trips().filter(record => ids.has(String(record.id))) });
+}
+// Island on the personal map: whose trips these are, and the way back to the list.
+function personalMapBar(slug) {
+  const bar = document.createElement('div'); bar.className = 'personal-map-bar';
+  const label = document.createElement('span'); label.textContent = 'Reisen von ' + (personalPageNames.get(slug) || slug.charAt(0).toUpperCase() + slug.slice(1));
+  const toList = document.createElement('button'); toList.type = 'button'; toList.className = 'personal-switch'; toList.textContent = 'Liste';
+  toList.onclick = () => go('#reisen/' + slug); bar.append(label, toList);
+  return bar;
+}
 function rememberSharedTrip() {
-  if (window.ReiseNative || !/^#trip\/[^/]+/.test(location.hash)) return;
+  if (window.ReiseNative || !/^#(?:trip|reisen)\/[^/]+/.test(location.hash)) return;
   try { localStorage.setItem('reise-shared-trip', JSON.stringify({ hash: location.hash, at: Date.now() })); } catch {}
 }
 // After sign-in: open the trip from a shared link, or say why it cannot be shown.
@@ -2783,6 +2866,8 @@ function openSharedTrip() {
   if (window.ReiseNative) return;
   let stored = null;
   try { stored = JSON.parse(localStorage.getItem('reise-shared-trip') || 'null'); localStorage.removeItem('reise-shared-trip'); } catch {}
+  const page = stored && Date.now() - Number(stored.at) < 3600000 && /^#reisen\/[a-z0-9-]{1,40}(?:\/karte)?$/.test(String(stored.hash)) ? String(stored.hash) : null;
+  if (page) { if (location.hash !== page) location.hash = page; return; }
   const target = stored && Date.now() - Number(stored.at) < 3600000 && /^#trip\/[^/]+/.test(String(stored.hash)) ? String(stored.hash) : /^#trip\/[^/]+/.test(location.hash) ? location.hash : null;
   if (!target) return;
   const id = decodeURIComponent(target.match(/^#trip\/([^/]+)/)[1]);
@@ -2862,6 +2947,58 @@ async function shareTrip(tripId) {
   };
   setTimeout(() => email.focus(), 50);
 }
+// Text fields in edit mode save by themselves (app and website): about a second after typing stops and when the
+// field is left, through their existing save button, which is hidden. A short "Gespeichert ✓" confirms; a failure
+// stays next to the field instead of a popup. Empty values are only saved where the field may be empty.
+function autoSaveField(field, button, { allowEmpty = false } = {}) {
+  if (!field || !button || field.dataset.autoSave) return;
+  // Hidden for good: some card styles force buttons visible with !important, an inline !important wins over them.
+  field.dataset.autoSave = '1'; button.hidden = true; button.classList.add('auto-save-button'); button.style.setProperty('display', 'none', 'important');
+  // A green tick right at the field confirms a save for about 2 s; screen readers hear "Gespeichert".
+  const mark = document.createElement('span'); mark.className = 'auto-save-mark'; mark.setAttribute('role', 'status'); field.after(mark);
+  let saved = field.value.trim(), timer = 0, fade = 0, running = null;
+  const run = async () => {
+    clearTimeout(timer);
+    const value = field.value.trim();
+    if (value === saved || (!value && !allowEmpty)) return;
+    if (running || button.disabled) { timer = setTimeout(run, 400); return; }
+    clearTimeout(fade); mark.dataset.state = 'saving'; mark.textContent = ''; mark.removeAttribute('aria-label');
+    // One save at a time across all fields: only then can the popup message be caught for exactly this field and the
+    // original alert be given back for sure (two fields saved at once mixed up their errors).
+    let failed = '';
+    const execute = async () => {
+      const originalAlert = window.alert;
+      window.alert = message => { failed = String(message || 'Speichern fehlgeschlagen.'); };
+      try { await button.onclick?.(new MouseEvent('click')); }
+      catch (error) { failed = error?.message || 'Speichern fehlgeschlagen.'; }
+      finally { window.alert = originalAlert; }
+    };
+    running = autoSaveField.queue = (autoSaveField.queue || Promise.resolve()).then(execute, execute);
+    try { await running; } finally { running = null; }
+    if (failed) { mark.dataset.state = 'failed'; mark.textContent = failed; return; }
+    saved = value; mark.dataset.state = 'saved'; mark.textContent = '✓'; mark.setAttribute('aria-label', 'Gespeichert'); mark.title = 'Gespeichert';
+    fade = setTimeout(() => { if (mark.dataset.state === 'saved') { mark.textContent = ''; mark.removeAttribute('aria-label'); mark.title = ''; delete mark.dataset.state; } }, 2000);
+    if (field.value.trim() !== saved) timer = setTimeout(run, 1000);
+  };
+  field.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 1000); });
+  field.addEventListener('blur', run);
+  field.addEventListener('change', run);
+  // 0.5.1: unsaved text is saved at once (not after the second) when the page changes or the app goes to the background.
+  const dirty = () => { const value = field.value.trim(); return value !== saved && (!!value || allowEmpty); };
+  const flush = async () => { for (let tries = 0; tries < 3 && dirty(); tries++) { clearTimeout(timer); if (running) { try { await running; } catch {} } await run(); } };
+  if (!autoSaveField.fields) {
+    const fields = autoSaveField.fields = new Set();
+    autoSaveField.dirty = () => [...fields].some(entry => entry.dirty());
+    // Saves every field with unsaved text; fields that left the page are saved one last time and then forgotten.
+    autoSaveField.flush = () => Promise.all([...fields].map(async entry => {
+      try { if (entry.dirty()) await entry.flush(); } finally { if (!entry.field.isConnected) fields.delete(entry); }
+    }));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autoSaveField.flush(); });
+    addEventListener('pagehide', () => autoSaveField.flush());
+  }
+  autoSaveField.fields.add({ field, dirty, flush });
+}
+window.autoSaveField = autoSaveField;
 function mountTripEditButton(tripId) {
   document.querySelector('.trip-edit-open')?.remove();
   document.body.classList.toggle('trip-editing', !!tripId && tripEditing(tripId));
@@ -2899,7 +3036,8 @@ async function mountTripEditorInline(host, tripRecord) {
   tools.querySelectorAll('details.trip-management').forEach(details => { details.open = true; const summary = details.querySelector(':scope > summary'); if (summary) summary.style.display = 'none'; });
   const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'edit-link trip-editor-delete'; remove.textContent = 'Reise löschen';
   remove.onclick = async () => {
-    if (window.ReiseNativeUI?.deleteTrip) { if (await ReiseNativeUI.deleteTrip(tripId)) { setTripEditing(tripId, false); go('#library'); } return; }
+    // A failed deletion (e.g. catalogue not writable) is reported; the trip stays and can be deleted again.
+    if (window.ReiseNativeUI?.deleteTrip) { remove.disabled = true; try { if (await ReiseNativeUI.deleteTrip(tripId)) { setTripEditing(tripId, false); go('#library'); } } catch (error) { alert(error.message || 'Die Reise konnte nicht gelöscht werden. Bitte erneut versuchen.'); } finally { remove.disabled = false; } return; }
     await eraseTrip(tripRecord.id); if (!remoteTrips.some(t => String(t.id) === tripId)) { setTripEditing(tripId, false); go('#library'); }
   };
   const removeNote = document.createElement('p'); removeNote.className = 'hint'; removeNote.textContent = 'Löscht die Reise mit Texten und Stationen. Die Originalfotos und Videos bleiben an ihrem Speicherort.';
@@ -3225,7 +3363,9 @@ async function renderWorldMap() {
     const L = await loadLeaflet();
     if (!node.isConnected || renderVersion !== worldMapRenderVersion || node._leaflet_id) return;
     const allStops = (data.stops || []).filter(stop => stop.latitude !== null && stop.longitude !== null && Number.isFinite(Number(stop.latitude)) && Number.isFinite(Number(stop.longitude)));
-    const years = TripSearch.years(remoteTrips).length?TripSearch.years(remoteTrips):[...new Set(allStops.map(stop=>String(stop.trip_starts_on||stop.starts_at||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+    if (data.person && worldMapPerson) { personalPageNames.set(worldMapPerson, String(data.person.name)); const label = node.closest('.world-page')?.querySelector('.personal-map-bar span'); if (label) label.textContent = 'Reisen von ' + data.person.name; }
+    // Personal page: only the years of this person's trips.
+    const years = !worldMapPerson && TripSearch.years(remoteTrips).length?TripSearch.years(remoteTrips):[...new Set(allStops.map(stop=>String(stop.trip_starts_on||stop.starts_at||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
     const selectedYear = years.includes(node.dataset.year||TripSearch.get('map').year) ? (node.dataset.year||TripSearch.get('map').year) : 'all';
     // The administration page can hand over a trip ID when it opens the map.
     // That focus must take precedence over the normal archive/year overview.
@@ -3405,6 +3545,7 @@ async function serverPlace(tripId, stopId) {
           finally { saveName.disabled = false; }
         };
         saveName.onclick = () => saveStationName(nameInput.value.trim());
+        autoSaveField(nameInput, saveName);
         const loadSuggestions = document.createElement('button'); loadSuggestions.type = 'button'; loadSuggestions.className = 'edit-link'; loadSuggestions.textContent = 'Namensvorschläge laden';
         const suggestions = document.createElement('div'); suggestions.className = 'station-name-suggestions';
         const showSuggestions = data => {
@@ -3476,7 +3617,7 @@ async function serverPlace(tripId, stopId) {
         } catch { alert('Die Notiz konnte nicht gespeichert werden.'); }
         finally { saveNote.disabled = false; }
       };
-      noteSection.append(textarea, saveNote);
+      noteSection.append(textarea, saveNote); autoSaveField(textarea, saveNote);
 
     }
     const back = page.querySelector('.back');
@@ -3505,7 +3646,7 @@ async function serverPlace(tripId, stopId) {
         try { const response = await apiFetch('./api/api.php?action=day-summary', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: tripRecord.id, day, summary: input.value.trim() }) }); if (!response.ok) throw new Error(); summaryTarget.textContent = input.value.trim(); details.open = false; }
         catch { alert('Die Tageszusammenfassung konnte nicht gespeichert werden.'); } finally { save.disabled = false; }
       };
-      details.append(input, save); summaryCopy.append(details);
+      details.append(input, save); summaryCopy.append(details); autoSaveField(input, save);
     }
     renderDayWeather(page, tripRecord.id, day);
     const dayStops = (stopsData.stops || []).filter(entry => stopDay(entry.starts_at) === day);

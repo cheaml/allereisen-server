@@ -246,13 +246,17 @@ final class TravelAutomationRunner {
             $persist();
             uasort($state['jobs'],static fn($a,$b)=>travel_job_priority($a)<=>travel_job_priority($b)?:strcmp($a['lastAttempt']??'',$b['lastAttempt']??'')?:$a['capture']<=>$b['capture']);
             $worked=0;$backedUp=false;
+            // Trips that already got photos: if such a trip is gone from the catalog, the person deleted it (see trip_deleted).
+            $made=[];foreach($state['jobs'] as $j)if($j['status']==='imported'&&empty($j['dropped']))$made[$j['tripId']]=true;
             foreach($state['jobs'] as $id=>&$job){
                 if($dryRun||$worked>=$s['mediaPerRun']||microtime(true)-$started>=$s['maxRunSeconds'])break;
                 if(isset($job['blocked'])||$job['status']==='imported')continue;
                 $worked++;try{
                     if(!$backedUp){($this->backup)($window['through']);$backedUp=true;}
-                    $reply=($this->register)($job,$state['trips'][$job['tripId']]);$job['status']=$reply['status'];$job['reason']=$reply['reason']??null;if($job['status']==='imported')$result['imported']++;
-                }catch(Throwable $e){$job['reason']=travel_reason($e);}
+                    $reply=($this->register)($job,$state['trips'][$job['tripId']]+(isset($made[$job['tripId']])?['made'=>true]:[]));$job['status']=$reply['status'];$job['reason']=$reply['reason']??null;if($job['status']==='imported'){$result['imported']++;$made[$job['tripId']]=true;}
+                }catch(Throwable $e){$job['reason']=travel_reason($e);
+                    // 0.4.2: its trip was deleted by the person: the capture is done (not added, not offered for review).
+                    if($job['reason']==='trip_deleted'){$job['status']='imported';$job['dropped']='trip-deleted';$state['trips'][$job['tripId']]['deleted']=true;}}
                 $job['lastAttempt']=$now->format(DATE_ATOM);$persist();
             }unset($job);
             // Null means a NEW complete scan starts next run, not an empty page.

@@ -67,3 +67,5 @@
 :root[data-theme=dark] :is(.trip-management-section,.trip-management-body,.trip-overview-management,.trip-editor-tools):not(#_):not(#__){background:transparent!important;color:var(--d-text)!important}
 :root[data-theme=dark] :is(.media-remove-bar,.manual-route-editor,.station-media-tools,.station-media-actions):not(#_):not(#__){background:var(--d-surface)!important;color:var(--d-text)!important;border-color:var(--d-border)!important}
 :root[data-theme=dark] :is(.media-remove-bar,.manual-route-editor) :is(p,span,label,strong,.hint):not(#_):not(#__){color:var(--d-text)!important}
+/* 0.4.2: a light text cursor on dark fields (the light theme sets a dark cursor in actions.css). */
+:root[data-theme=dark] :is(input,textarea,[contenteditable="true"]):not(#_){caret-color:var(--d-text,#f1ece2)!important}

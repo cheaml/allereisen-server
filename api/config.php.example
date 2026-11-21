@@ -23,6 +23,10 @@ return [
   // die am weitesten von der ersten Station der Reise entfernt ist.
   // Beispiel: 'home_location' => ['latitude' => 48.2082, 'longitude' => 16.3738],
   'home_location' => null,
+  // Personal travel pages: https://SITE/?reisen=anna shows only Anna's trips (to everyone allowed to see them).
+  // Several e-mail addresses if the person signs in with more than one account.
+  // Example: 'personal_pages' => ['anna' => ['name' => 'Anna', 'emails' => ['anna@example.org']]],
+  'personal_pages' => [],
   // Dropbox OAuth callback: app_url + /api/dropbox.php
   'dropbox_client_id' => '',
   'dropbox_client_secret' => '',
