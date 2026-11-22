@@ -41,6 +41,7 @@
 <p>To display maps, map tiles are loaded. The providers technically receive your IP address and the displayed map area (but not your photos):</p>
 <ul>
 <li>iPhone and iPad: Apple Maps (<a href="https://www.apple.com/legal/privacy/">Apple privacy</a>); some maps additionally use satellite imagery from Esri.</li>
+<li>Place names of stops (iPhone and iPad, from version 0.6): stops the app creates itself are named after their place. For this the app sends the stop's position (the middle of its photos or the position you set) to Apple's place lookup, the same one Apple Maps uses; if there is no place at that spot, also a few points 2 to 5 km around it. The names found are kept on your device so the same position is not looked up again. No photos are sent.</li>
 <li>Windows: satellite imagery from Esri (<a href="https://www.esri.com/en-us/privacy/overview">Esri privacy</a>).</li>
 <li>Names of coastal places and waters for the displayed area are requested from the OpenStreetMap service Overpass (<a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap Foundation privacy policy</a>).</li>
 </ul>
