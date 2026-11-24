@@ -2,6 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__.'/travel-automation-plan.php';
 function travel_save(string $path,array $data):void {
+    // 0.6.0: a run stopped hard (e.g. out of memory) cannot remove its temporary file; leftovers older than an hour go here.
+    foreach(glob(dirname($path).'/commit-*')?:[] as $old)if(is_file($old)&&filemtime($old)<time()-3600)@unlink($old);
     $temp=tempnam(dirname($path),'commit-');if($temp===false)throw new RuntimeException('state_write_failed');
     try{$f=fopen($temp,'wb');if(!$f)throw new RuntimeException('state_write_failed');try{$body=json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);if(fwrite($f,$body)!==strlen($body)||!fflush($f))throw new RuntimeException('state_write_failed');if(function_exists('fsync')&&!fsync($f))throw new RuntimeException('state_write_failed');}finally{fclose($f);}chmod($temp,0600);
         // A scanner or indexer can hold the target for a moment (seen on Windows): retry briefly.
@@ -64,12 +66,16 @@ function travel_owner_participant_save(string $privateDirectory,mixed $name):voi
     if(travel_owner_participant($privateDirectory)!==$name)travel_save($privateDirectory.'/participant.json',['name'=>$name]);
 }
 /** Start (only one at a time) or stop the recording; returns the updated list. */
-function travel_recording_change(string $privateDirectory,string $mode,int $now,string $timezone,?int $from=null):array {
+/**
+ * start / stop / delete a recording. 0.6.0: "stop" with $from and $until closes only the open recording that started
+ * then (within 5 minutes), at the end the iPhone knows - for a recording ended while the app had no server connection.
+ */
+function travel_recording_change(string $privateDirectory,string $mode,int $now,string $timezone,?int $from=null,?int $until=null):array {
     $recordings=travel_recordings($privateDirectory);
     if($mode==='start'&&travel_recording_active($recordings)===null){
         try{$day=(new DateTimeImmutable('@'.$now))->setTimezone(new DateTimeZone($timezone))->format('d.m.Y');}catch(Exception){$day=gmdate('d.m.Y',$now);}
         $recordings[]=['id'=>bin2hex(random_bytes(16)),'from'=>$now,'until'=>null,'title'=>'Reise ab '.$day];
-    }elseif($mode==='stop'){foreach($recordings as &$r)if($r['until']===null)$r['until']=$now;unset($r);}
+    }elseif($mode==='stop'){foreach($recordings as &$r)if($r['until']===null&&($from===null||abs($r['from']-$from)<=300))$r['until']=$until===null?$now:max($r['from'],min($now,$until));unset($r);}
     elseif($mode==='delete'){
         // Deleting is only for short recordings (weekly overview in the app), found by their start (app and server clocks).
         if($from===null)throw new InvalidArgumentException('invalid_recording_mode');
@@ -160,7 +166,11 @@ final class TravelAutomationRunner {
                     if(isset($item['folder'])&&!travel_folder_outside((string)($item['name']??''),(string)($scan[0]['chain'][0]['name']??''),$periods,$s['timezone']))$scan[]=['chain'=>$chain,'next'=>null,'items'=>[],'offset'=>0,'loaded'=>false,'pages'=>[]];
                     if(isset($item['file'])&&(isset($item['image'])||isset($item['photo'])||isset($item['video'])||preg_match('/\.(jpe?g|heic|heif|png|webp|tiff?|mov|mp4|m4v)$/i',$item['name']??''))){
                         $id=(string)$item['id'];$version=(string)($item['eTag']??'');$seen=$state['seen'][$id]??null;$known=$state['events'][$id]??null;$state['cycle'][$id]=1;
-                        if($known&&$known['media']['version']!==$version){$state['seen'][$id]=['version'=>$version,'name'=>$item['name'],'review'=>true,'reason'=>'event-version-changed'];if(isset($state['jobs'][$id]))$state['jobs'][$id]['blocked']='event-version-changed';
+                        // 0.6.0: the iPhone often uploads a photo again (new eTag) shortly after taking it. As long as it is
+                        // not in a trip yet, the new version is simply read again like a new capture (same trip, no review).
+                        if($known&&$known['media']['version']!==$version&&($state['jobs'][$id]['status']??null)!=='imported'){unset($state['events'][$id],$state['jobs'][$id],$state['seen'][$id]);$known=null;$seen=null;}
+                        // Ignored by hand on the settings page: that version is not offered again.
+                        if($known&&$known['media']['version']!==$version&&!(!empty($seen['manual'])&&($seen['version']??null)===$version)){$state['seen'][$id]=['version'=>$version,'name'=>$item['name'],'review'=>true,'reason'=>'event-version-changed'];if(isset($state['jobs'][$id]))$state['jobs'][$id]['blocked']='event-version-changed';
                             // 0.4.2: a changed original (e.g. edited on the iPhone, uploaded again) becomes a review case of its
                             // own; the discovery goes on, so new photos (and running trip recordings) are not held up by it.
                             $scan[0]['offset']++;$persistSoon();continue;}

@@ -3,6 +3,9 @@ declare(strict_types=1);
 // Installed under tools/. No HTTP worker or private configuration in the webroot.
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 umask(0077);ini_set('display_errors','0');set_time_limit(600);
+// 0.6.0: the run state of a large photo library (17 MB JSON) needs more than the usual 128 MB while it is written;
+// out of memory, the run stopped there (15.11.: 66 runs in a row) and left its unfinished temporary file behind.
+$limit=ini_get('memory_limit');$bytes=(int)$limit*(['k'=>1024,'m'=>1048576,'g'=>1073741824][strtolower(substr($limit,-1))]??1);if($limit!=='-1'&&$bytes<512*1048576)ini_set('memory_limit','512M');
 require_once __DIR__.'/../api/travel-automation.php';
 require_once __DIR__.'/../api/travel-automation-graph.php';
 require_once __DIR__.'/../api/travel-automation-settings.php';
@@ -15,9 +18,11 @@ try{
     $s=travel_settings(json_decode((string)file_get_contents($settingsPath),true,32,JSON_THROW_ON_ERROR));
     // Daytime runs (frequentRuns) at most every TRAVEL_FREQUENT_INTERVAL_SECONDS, however often the cron calls.
     $daytime=false;
-    // 0.4.1: an active trip recording from the app runs the automation every ten minutes, also when it is off.
+    // 0.4.1: an active trip recording from the app runs the automation every ten minutes, also at night-only setting.
+    // 0.6.0: not when it is off - then the app makes the trip right away from the iPhone's photos (travel-recording
+    // reports tripsFromRecordings=false) and switches it to OneDrive later.
     $recordingActive=travel_recording_active(travel_recordings(travel_private_directory($settingsPath,$s['ownerEmail'])))!==null;
-    if($recordingActive){$s['enabled']=true;$s['frequentRuns']=true;}
+    if($recordingActive&&!empty($s['enabled']))$s['frequentRuns']=true;
     if($mode==='night'){$daytime=!travel_is_night($s,new DateTimeImmutable('now'));if($daytime&&empty($s['frequentRuns'])){echo '{"status":"outside_night_window","jobsStarted":false}'.PHP_EOL;exit(0);}$mode='run';}
     if($mode==='validate'){echo '{"status":"configuration_valid","jobsStarted":false}'.PHP_EOL;exit(0);}
     $private=travel_private_directory($settingsPath,$s['ownerEmail']);

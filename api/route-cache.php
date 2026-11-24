@@ -17,6 +17,24 @@ function route_cache_read(string $file): ?array {
   // and straight land connections remain valid until those inputs change.
   return ($data['version']??null)===WATER_ROUTE_VERSION?$data:null;
 }
+/**
+ * 0.6.0: many cached routes at once (device-sync.php route-cache). $trips: trip id => list of [from,to].
+ * Trips $canRead rejects and invalid pairs are skipped; returns [{trip,index,points}] for the routes found.
+ */
+function route_cache_bulk(mixed $trips, callable $canRead, string $directory): array {
+  if(!is_array($trips)||count($trips)>500)throw new InvalidArgumentException('Ungültige Anfrage.');
+  $routes=[];$asked=0;
+  foreach($trips as $trip=>$pairs){
+    $trip=(string)$trip;if(!is_array($pairs)||!preg_match('/^[A-Za-z0-9-]{1,64}$/',$trip)||!$canRead($trip))continue;
+    foreach(array_values($pairs) as $index=>$pair){
+      if(++$asked>3000)throw new InvalidArgumentException('Zu viele Verbindungen.');
+      try{$from=route_cache_point(is_array($pair)?($pair[0]??null):null);$to=route_cache_point(is_array($pair)?($pair[1]??null):null);}catch(InvalidArgumentException){continue;}
+      $data=route_cache_read($directory.'/'.route_cache_key($trip,$from,$to).'.json');
+      if($data)$routes[]=['trip'=>$trip,'index'=>$index,'points'=>$data['points']];
+    }
+  }
+  return $routes;
+}
 function handle_route_cache(PDO $db, int $userId, array $input): never {
   $post=$_SERVER['REQUEST_METHOD']==='POST';$params=$post?$input:$_GET;
   $trip=(string)($params['trip']??'');require_trip_access($db,$userId,$trip);session_write_close();

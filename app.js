@@ -2684,7 +2684,8 @@ function mountWorldRecordingButton(bar) {
   refresh();
   // Finished recordings without a trip yet: offered when the world map opens (at most every ten minutes).
   ReiseRecording.live?.({ go }).catch(() => {});
-  ReiseRecording.offer?.({ go }).then(shown => { if (shown !== true) ReiseRecording.shortReview?.({ go }); }).catch(() => {});
+  // 0.6.0: then, if nothing else was offered, a finished trip from the photos whose photos are all in OneDrive.
+  ReiseRecording.offer?.({ go }).then(async shown => { if (shown === true) return; if (await ReiseRecording.shortReview?.({ go }) === true) return; await window.ReiseOneDriveSwitch?.offer?.({ go }); }).catch(() => {});
 }
 function renderArchiveConnectionStatus(page, rows, open) {
   const card=document.createElement('section');card.className='archive-connection-status';card.setAttribute('aria-label','Anmeldung und Verbindungen');
@@ -2789,7 +2790,7 @@ function library(personal = null) {
   const searchHost=document.createElement('div');page.querySelector('.trip-grid').before(searchHost);
   for (const record of records) {
     const card = document.createElement('article'); card.className = 'trip-card';
-    card.innerHTML = '<div class="trip-cover"><img class="trip-cover-image" loading="lazy" alt=""></div><div class="trip-card-copy"><p></p><h3></h3><small></small><div class="admin-trip-actions"></div></div>';
+    card.innerHTML = '<div class="trip-cover"><img class="trip-cover-image" loading="lazy" decoding="async" alt=""></div><div class="trip-card-copy"><p></p><h3></h3><small></small><div class="admin-trip-actions"></div></div>';
     card.dataset.tripId=String(record.id);
     card.querySelector('img').src = image(record.cover); card.querySelector('h3').textContent = record.title; if(record.publication_status==='pending'){const badge=document.createElement('p');badge.className='trip-pending';badge.textContent='Freigabe ausstehend';card.querySelector('.trip-card-copy').prepend(badge);}
     card.querySelector('p').textContent = record.date; card.querySelector('small').textContent = record.media + ' Medien';
@@ -2956,11 +2957,25 @@ function autoSaveField(field, button, { allowEmpty = false } = {}) {
   field.dataset.autoSave = '1'; button.hidden = true; button.classList.add('auto-save-button'); button.style.setProperty('display', 'none', 'important');
   // A green tick right at the field confirms a save for about 2 s; screen readers hear "Gespeichert".
   const mark = document.createElement('span'); mark.className = 'auto-save-mark'; mark.setAttribute('role', 'status'); field.after(mark);
+  // 0.6.0 (Windows, feedback 21.11.): with mouse and keyboard a text is confirmed with a ✓ next to the field (or
+  // Ctrl+Enter), like the ✓ of the iPhone keyboard; no save after every pause in typing, which interrupted writing.
+  // Leaving the field, changing the page or the app going to the background still save as a safety net.
+  const confirmed = matchMedia?.('(pointer: fine)')?.matches && !document.body.classList.contains('native-ios');
+  let confirm = null;
+  if (confirmed) {
+    confirm = document.createElement('button'); confirm.type = 'button'; confirm.className = 'auto-save-confirm'; confirm.textContent = '✓';
+    confirm.title = 'Fertig – Text speichern'; confirm.setAttribute('aria-label', 'Fertig – Text speichern'); confirm.hidden = true; confirm.style.setProperty('display', 'none', 'important');
+    field.after(confirm);
+  }
   let saved = field.value.trim(), timer = 0, fade = 0, running = null;
+  const showConfirm = () => { if (!confirm) return; const value = field.value.trim(); confirm.hidden = value === saved || (!value && !allowEmpty);
+    if (confirm.hidden) confirm.style.setProperty('display', 'none', 'important'); else confirm.style.removeProperty('display'); };
   const run = async () => {
     clearTimeout(timer);
     const value = field.value.trim();
-    if (value === saved || (!value && !allowEmpty)) return;
+    // 0.6.0 (review F4): an emptied field that must not be empty says so instead of silently keeping the old text.
+    if (!value && !allowEmpty && value !== saved) { clearTimeout(fade); mark.dataset.state = 'failed'; mark.textContent = 'Nicht gespeichert: Das Feld darf nicht leer sein.'; return; }
+    if (value === saved || (!value && !allowEmpty)) { if (mark.dataset.state === 'failed' && value === saved) { mark.textContent = ''; delete mark.dataset.state; } return; }
     if (running || button.disabled) { timer = setTimeout(run, 400); return; }
     clearTimeout(fade); mark.dataset.state = 'saving'; mark.textContent = ''; mark.removeAttribute('aria-label');
     // One save at a time across all fields: only then can the popup message be caught for exactly this field and the
@@ -2975,12 +2990,19 @@ function autoSaveField(field, button, { allowEmpty = false } = {}) {
     };
     running = autoSaveField.queue = (autoSaveField.queue || Promise.resolve()).then(execute, execute);
     try { await running; } finally { running = null; }
-    if (failed) { mark.dataset.state = 'failed'; mark.textContent = failed; return; }
+    if (failed) { mark.dataset.state = 'failed'; mark.textContent = failed; showConfirm(); return; }
     saved = value; mark.dataset.state = 'saved'; mark.textContent = '✓'; mark.setAttribute('aria-label', 'Gespeichert'); mark.title = 'Gespeichert';
     fade = setTimeout(() => { if (mark.dataset.state === 'saved') { mark.textContent = ''; mark.removeAttribute('aria-label'); mark.title = ''; delete mark.dataset.state; } }, 2000);
-    if (field.value.trim() !== saved) timer = setTimeout(run, 1000);
+    showConfirm();
+    if (!confirmed && field.value.trim() !== saved) timer = setTimeout(run, 1000);
   };
-  field.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 1000); });
+  field.addEventListener('input', () => { clearTimeout(timer); if (confirmed) showConfirm(); else timer = setTimeout(run, 1000); });
+  if (confirm) {
+    // mousedown would blur the field first (and save from there); the click then only confirms.
+    confirm.addEventListener('mousedown', event => event.preventDefault());
+    confirm.onclick = async () => { await run(); if (field.value.trim() === saved) field.blur(); };
+    field.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); confirm.click(); } });
+  }
   field.addEventListener('blur', run);
   field.addEventListener('change', run);
   // 0.5.1: unsaved text is saved at once (not after the second) when the page changes or the app goes to the background.
@@ -3110,6 +3132,16 @@ function worldHome(){
   worldHomePromise??=(async()=>{try{const reply=await window.ReiseNative?.request?.('websiteRecording',{});const home=reply?.home;return Number.isFinite(home?.latitude)&&Number.isFinite(home?.longitude)?{latitude:home.latitude,longitude:home.longitude}:null;}catch{worldHomePromise=null;return null;}})();
   return worldHomePromise;
 }
+// Same rule as AppleMapHost.FarthestTrips: home is the given home place, otherwise the median of the first stations;
+// each trip counts with its station farthest from home (metres). groups: trip id -> stops in route order.
+function worldTripDistances(groups,home){
+  const starts=[...groups.values()].map(group=>group[0]).filter(Boolean);
+  if(!starts.length)return new Map();
+  const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
+  const centre=Number.isFinite(home?.latitude)&&Number.isFinite(home?.longitude)?[home.latitude,home.longitude]:[median(starts.map(s=>Number(s.latitude))),median(starts.map(s=>Number(s.longitude)))];
+  const rad=Math.PI/180,metres=(lat,lon)=>{const a=Math.sin((lat-centre[0])*rad/2)**2+Math.cos(lat*rad)*Math.cos(centre[0]*rad)*Math.sin((lon-centre[1])*rad/2)**2;return 12742000*Math.asin(Math.min(1,Math.sqrt(a)));};
+  return new Map([...groups].map(([trip,group])=>[trip,Math.max(0,...group.map(s=>metres(Number(s.latitude),Number(s.longitude))).filter(Number.isFinite))]));
+}
 async function renderAppleWorldMap(node, allStops) {
   const located = allStops.filter(dayStationCoordinates);
   const years = TripSearch.years(remoteTrips).length?TripSearch.years(remoteTrips):[...new Set(located.map(stop=>String(stop.trip_starts_on||stop.starts_at||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
@@ -3160,9 +3192,33 @@ async function renderAppleWorldMap(node, allStops) {
       if(stored.length&&version===generation&&!map.removed&&node.isConnected){
         try{if(map.routes)await map.routes(stored);else for(const route of stored)await map.route(route.key,route.points,route.color);}catch{}
       }
+      // 0.5.2: after a new install every route is calculated again. The overview shows only the ten trips that went
+      // farthest from home (AppleMapHost.FarthestTrips), so those are calculated first, then the rest by distance.
+      const tripDistance=worldTripDistances(groups,home);
+      pending.sort((a,b)=>(tripDistance.get(b.trip)||0)-(tripDistance.get(a.trip)||0)||a.index-b.index);
+      // 0.6.0 (app): routes the website already calculated come from the server in packets of 300 (bridge message
+      // size), in the same order. The first packet is awaited, so the overview trips are not calculated twice; the
+      // rest arrives while the device calculates, and those routes are then skipped.
+      const live=()=>version===generation&&!map.removed&&node.isConnected,fetched=new Set();
+      const fetchPacket=async start=>{
+        const chunk=pending.slice(start,start+300),trips={},slots={};
+        for(const route of chunk){(trips[route.trip]??=[]).push(ends(route));(slots[route.trip]??=[]).push(route);}
+        const reply=await window.ReiseNative.request('websiteRoutes',{version:WATER_ROUTE_VERSION,trips});
+        const found=[];
+        for(const hit of reply?.routes||[]){const route=slots[hit.trip]?.[hit.index];if(!route||fetched.has(route)||!(hit.points===null||Array.isArray(hit.points)))continue;
+          const [a,b]=ends(route),key=JSON.stringify([WATER_ROUTE_VERSION,route.trip,a,b]);
+          serverWaterRoutingCache.set(key,Promise.resolve(hit.points));void persistentRoute(key,{points:hit.points});fetched.add(route);
+          found.push({key:route.trip+'/'+route.index,points:hit.points?.length>=2?hit.points:[a,b],color:tripColors.get(route.trip)});}
+        if(found.length&&live()){try{if(map.routes)await map.routes(found);else for(const route of found)await map.route(route.key,route.points,route.color);}catch{}}
+      };
+      if(pending.length&&window.ReiseNative?.request){
+        try{await fetchPacket(0);}catch{}
+        void(async()=>{for(let start=300;start<pending.length&&live();start+=300){try{await fetchPacket(start);}catch{break;}}})();
+      }
       // Do not start thousands of routing jobs or retain results from an old year.
       let next=0;
       const worker=async()=>{while(next<pending.length && version===generation && !map.removed && node.isConnected){
+        if(fetched.has(pending[next])){next++;continue;}
         const {trip,index}=pending[next],[a,b]=ends(pending[next++]);
         try{const points=await resolveWaterRoute(a,b,trip);if(version===generation && !map.removed && node.isConnected && !points?.error)await map.route(trip+'/'+index,points?.length>=2?points:[a,b],tripColors.get(trip));}catch{}
       }};
@@ -3537,7 +3593,8 @@ async function serverPlace(tripId, stopId) {
           try {
             const response = await apiFetch('./api/api.php?action=stop-name', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: stop.id, trip: tripRecord.id, name }) });
             const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Name konnte nicht gespeichert werden.');
-            stop.name = data.name; nameInput.value = data.name;
+            // 0.6.0: only when nothing was typed meanwhile (the save runs while writing; it must not take back newer letters).
+            stop.name = data.name; if (nameInput.value.trim() === name) nameInput.value = data.name;
             page.querySelector('.station-page-head h1').textContent = stationLabel(stop);
             const selectedName = page.querySelector('.station-day button.selected b'); if (selectedName) selectedName.textContent = stationLabel(stop);
             return true;
@@ -3643,7 +3700,7 @@ async function serverPlace(tripId, stopId) {
       const save = document.createElement('button'); save.className = 'primary'; save.textContent = 'Tageszusammenfassung speichern';
       save.onclick = async () => {
         if (!input.value.trim()) { input.focus(); return; } save.disabled = true;
-        try { const response = await apiFetch('./api/api.php?action=day-summary', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: tripRecord.id, day, summary: input.value.trim() }) }); if (!response.ok) throw new Error(); summaryTarget.textContent = input.value.trim(); details.open = false; }
+        try { const response = await apiFetch('./api/api.php?action=day-summary', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: tripRecord.id, day, summary: input.value.trim() }) }); if (!response.ok) throw new Error(); summaryTarget.textContent = input.value.trim(); /* 0.6.0: stays open - it is saved while typing too */ }
         catch { alert('Die Tageszusammenfassung konnte nicht gespeichert werden.'); } finally { save.disabled = false; }
       };
       details.append(input, save); summaryCopy.append(details); autoSaveField(input, save);

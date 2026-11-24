@@ -46,7 +46,7 @@ const TRAVEL_REVIEW_REASONS=[
     'original_size_review'=>['Original zu groß zum Lesen','Sehr große Dateien (oft lange Videos) liest die Automatik nicht. Bei Bedarf von Hand hinzufügen.'],
     'missing-dimensions'=>['Bildgröße unbekannt','OneDrive liefert keine Größe. Bei Bedarf von Hand hinzufügen.'],
     'missing-source-identity-or-version'=>['OneDrive-Angaben unvollständig','Wird beim nächsten Lauf erneut versucht.'],
-    'event-version-changed'=>['Datei nach der Zuordnung geändert','Die Automatik ändert zugeordnete Fotos nicht selbst. In der Reise prüfen, ob das Foto noch passt.'],
+    'event-version-changed'=>['Datei nach der Zuordnung geändert','Die Automatik ändert zugeordnete Fotos nicht selbst. Das Foto ist schon in der Reise: dort prüfen, ob es noch passt, dann hier ignorieren.'],
     'late-home-splits-existing-trip'=>['späteres Heimatfoto würde eine bestehende Reise teilen','Bestehende Reisen ändert die Automatik nicht. In der Reise prüfen und bei Bedarf von Hand ändern.'],
     'multiple-existing-trips-in-segment'=>['passt zu mehreren bestehenden Reisen','In der passenden Reise von Hand hinzufügen.'],
 ];
@@ -70,10 +70,13 @@ function travel_review_cases(string $privateDirectory,int $limit=50,?string $lab
     $file=$privateDirectory.'/state.json';if(!is_file($file)||filesize($file)>64*1024*1024)return [0,[]];
     try{$state=json_decode((string)file_get_contents($file),true,256,JSON_THROW_ON_ERROR);}catch(JsonException){return [0,[]];}
     $cases=[];
-    foreach((array)($state['seen']??[]) as $id=>$seen){if(empty($seen['review'])||!travel_in_review_scope($state,(string)$id))continue;$cases[$id]=['name'=>(string)($seen['name']??$id),'reason'=>(string)($seen['reason']??''),'manual'=>empty($seen['manual']),'at'=>travel_review_time($seen),'place'=>travel_review_place($seen,$labels)];}
-    foreach((array)($state['jobs']??[]) as $id=>$job){$reason=$job['blocked']??(($job['status']??'')==='review'?($job['review']??'review'):null);if($reason===null)continue;$cases[$id]=['name'=>(string)($job['media']['name']??$id),'reason'=>(string)$reason,'manual'=>false,'at'=>is_int($job['capture']??null)?$job['capture']:null,'place'=>travel_review_place($job,$labels)];}
+    foreach((array)($state['seen']??[]) as $id=>$seen){if(empty($seen['review'])||!travel_in_review_scope($state,(string)$id))continue;$cases[$id]=['name'=>(string)($seen['name']??$id),'reason'=>(string)($seen['reason']??''),'manual'=>empty($seen['manual']),'thumb'=>true,'at'=>travel_review_time($seen),'place'=>travel_review_place($seen,$labels)];}
+    foreach((array)($state['jobs']??[]) as $id=>$job){$reason=$job['blocked']??(($job['status']??'')==='review'?($job['review']??'review'):null);if($reason===null||!empty($state['seen'][$id]['manual']))continue;
+        // 0.6.0: a capture the automation already handles is not added by hand (it would be in the trip twice), but it
+        // shows its picture and can be ignored.
+        $cases[$id]=['name'=>(string)($job['media']['name']??$id),'reason'=>(string)$reason,'manual'=>false,'thumb'=>!empty($state['seen'][$id]['review']),'at'=>is_int($job['capture']??null)?$job['capture']:null,'place'=>travel_review_place($job,$labels)];}
     uasort($cases,static fn($a,$b)=>strcmp($b['name'],$a['name']));
-    $items=[];foreach(array_slice($cases,0,$limit,true) as $id=>$case){[$text,$hint]=TRAVEL_REVIEW_REASONS[$case['reason']]??[$case['reason'],'Wird beim nächsten Lauf erneut geprüft.'];$items[]=[(string)$id,$case['name'],$text,$hint,$case['manual'],$case['at'],$case['place']];}
+    $items=[];foreach(array_slice($cases,0,$limit,true) as $id=>$case){[$text,$hint]=TRAVEL_REVIEW_REASONS[$case['reason']]??[$case['reason'],'Wird beim nächsten Lauf erneut geprüft.'];$items[]=[(string)$id,$case['name'],$text,$hint,$case['manual'],$case['at'],$case['place'],$case['thumb']];}
     return [count($cases),$items];
 }
 

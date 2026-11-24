@@ -191,7 +191,7 @@ if($action==='travel-recording'&&in_array($_SERVER['REQUEST_METHOD'],['GET','POS
     $private=travel_private_directory($path,(string)$settings['ownerEmail']);
     if($_SERVER['REQUEST_METHOD']==='POST'){
         try{if(isset($input['participant']))travel_owner_participant_save($private,$input['participant']);
-            $mode=(string)($input['mode']??'');$recordings=$mode==='participant'?travel_recordings($private):travel_recording_change($private,$mode,time(),(string)($settings['timezone']??'Europe/Vienna'),is_int($input['from']??null)?$input['from']:null);}
+            $mode=(string)($input['mode']??'');$recordings=$mode==='participant'?travel_recordings($private):travel_recording_change($private,$mode,time(),(string)($settings['timezone']??'Europe/Vienna'),is_int($input['from']??null)?$input['from']:null,is_int($input['until']??null)?$input['until']:null);}
         catch(InvalidArgumentException){json(['error'=>'Ungültige Aufzeichnung.'],422);}
         catch(Throwable){json(['error'=>'Die Aufzeichnung konnte am Server nicht gespeichert werden.'],500);}
     }else $recordings=travel_recordings($private);
@@ -206,7 +206,8 @@ if($action==='travel-recording'&&in_array($_SERVER['REQUEST_METHOD'],['GET','POS
     $list=array_map(static fn($r)=>['id'=>$r['id'],'title'=>$r['title'],'from'=>$r['from'],'until'=>$r['until'],'tripId'=>$made[$r['id']]??null,'handled'=>isset($handled[$r['id']])],array_slice($recordings,-20));
     // 0.4.2: the home place of the automation (only for its owner): the app's world map measures the trips from there.
     $home=is_numeric($settings['latitude']??null)&&is_numeric($settings['longitude']??null)?['latitude'=>(float)$settings['latitude'],'longitude'=>(float)$settings['longitude']]:null;
-    json(['available'=>true,'home'=>$home,'active'=>$active!==null,'recording'=>$latest===null?null:['id'=>$latest['id'],'title'=>$latest['title'],'from'=>gmdate(DATE_ATOM,$latest['from']),'until'=>$latest['until']===null?null:gmdate(DATE_ATOM,$latest['until'])],'recordings'=>$list]);
+    // 0.6.0: with the automation off the server makes no trips from recordings; the app makes them itself.
+    json(['available'=>true,'tripsFromRecordings'=>!empty($settings['enabled']),'home'=>$home,'active'=>$active!==null,'recording'=>$latest===null?null:['id'=>$latest['id'],'title'=>$latest['title'],'from'=>gmdate(DATE_ATOM,$latest['from']),'until'=>$latest['until']===null?null:gmdate(DATE_ATOM,$latest['until'])],'recordings'=>$list]);
 }
 if($action==='administration') {
     require_once __DIR__.'/device-sync-admin.php';
@@ -224,6 +225,15 @@ if($action==='administration') {
     require __DIR__.'/api.php';exit;
 }
 
+// 0.6.0: the app asks for the routes the website already calculated (api/cache/water-routes), many at once, so a new
+// install draws them instead of calculating every one again. Read only; trips the account cannot read are skipped.
+// Body: {version, trips:{tripId:[[from,to],...]}}; reply: {routes:[{trip,index,points}]}, index = position in that trip's list.
+if($action==='route-cache'&&$_SERVER['REQUEST_METHOD']==='POST') {
+    require_once __DIR__.'/trip-access.php';require_once __DIR__.'/route-cache.php';
+    if(($input['version']??'')!==WATER_ROUTE_VERSION)json(['routes'=>[],'stale'=>true]);
+    try{json(['routes'=>route_cache_bulk($input['trips']??null,static fn(string $trip)=>trip_can_read($db,$owner,$trip),__DIR__.'/cache/water-routes')]);}
+    catch(InvalidArgumentException $error){json(['error'=>$error->getMessage()],422);}
+}
 if($action==='disconnect'&&$_SERVER['REQUEST_METHOD']==='POST'){$q=$db->prepare('DELETE FROM device_sync_devices WHERE token_hash=?');$q->execute([hash('sha256',$match[1])]);json(['ok'=>true]);}
 if($action==='catalog-index'&&$_SERVER['REQUEST_METHOD']==='GET') {
     $db->beginTransaction();

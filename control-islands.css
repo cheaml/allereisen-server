@@ -358,3 +358,8 @@ html body .auto-save-mark[data-state=saved]{color:#2f7d4f;font-size:20px;font-we
 html body .auto-save-mark[data-state=failed]{color:#b23b2a;text-align:left}
 @keyframes auto-save-tick{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){html body .auto-save-mark[data-state=saved]{animation:none}}
+/* 0.6.0: with mouse and keyboard (Windows, desktop browsers) a text is confirmed with ✓ next to the field (autoSaveField). */
+html body .auto-save-confirm:not(#_):not(#__){display:flex;align-items:center;justify-content:center;margin:.35rem 0 0 auto;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#2f7d4f;color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 6px #0000002a}
+html body .auto-save-confirm:not(#_):not(#__):hover{background:#256a41}
+html body .auto-save-confirm:not(#_):not(#__):focus-visible{outline:3px solid #2f7d4f66;outline-offset:2px}
+html body .auto-save-confirm[hidden]:not(#_):not(#__){display:none!important}
