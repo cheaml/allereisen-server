@@ -29,10 +29,10 @@
       for(let i=start;i<stops.length;i++){const stop=stops[i],media=await api('./api/api.php?action=media&trip='+encodeURIComponent(tripId)+'&stop='+encodeURIComponent(stop.id));if(!nav.isConnected)return;if(!media.media?.length)continue;
        openMediaLightbox(media.media.map(item=>({tripId,stopId:stop.id,mediaId:item.id,type:item.media_type,name:item.name,webUrl:item.web_url})),0,{currentStop:stop,allStops:stops,nextStationIds:stops.slice(i+1).map(stop=>stop.id),stationText:stop.summary||''});return;
       }throw Error('Diese Reise enthält noch keine abspielbaren Medien.');
-     }catch(error){alert(error.message);}finally{slides.disabled=false;}
+     }catch(error){ReiseNotify.error(error.message);}finally{slides.disabled=false;}
     });
-    if(window.mayEditTrip?.(tripId)){const active=!!window.tripEditing?.(tripId),edit=action(active?'Bearbeiten aktiv':'Bearbeiten','edit',()=>window.openTripEditor(tripId).catch(error=>alert(error.message)));edit.setAttribute('aria-pressed',String(active));}
-    action('Teilen','share',()=>window.shareTrip?.(tripId).catch(error=>alert(error.message)));
+    if(window.mayEditTrip?.(tripId)){const active=!!window.tripEditing?.(tripId),edit=action(active?'Bearbeiten aktiv':'Bearbeiten','edit',()=>window.openTripEditor(tripId).catch(error=>ReiseNotify.error(error.message)));edit.setAttribute('aria-pressed',String(active));}
+    action('Teilen','share',()=>window.shareTrip?.(tripId).catch(error=>ReiseNotify.error(error.message)));
     secondary('Hilfe','help',()=>go('#hilfe'));
    }else{
     action('Weltkarte','world',()=>go('#home'),'#home');action('Alle Reisen','archive',()=>{if(hash==='#library')refresh();else go('#library');},'#library');

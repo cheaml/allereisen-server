@@ -207,7 +207,9 @@ if($action==='travel-recording'&&in_array($_SERVER['REQUEST_METHOD'],['GET','POS
     // 0.4.2: the home place of the automation (only for its owner): the app's world map measures the trips from there.
     $home=is_numeric($settings['latitude']??null)&&is_numeric($settings['longitude']??null)?['latitude'=>(float)$settings['latitude'],'longitude'=>(float)$settings['longitude']]:null;
     // 0.6.0: with the automation off the server makes no trips from recordings; the app makes them itself.
-    json(['available'=>true,'tripsFromRecordings'=>!empty($settings['enabled']),'home'=>$home,'active'=>$active!==null,'recording'=>$latest===null?null:['id'=>$latest['id'],'title'=>$latest['title'],'from'=>gmdate(DATE_ATOM,$latest['from']),'until'=>$latest['until']===null?null:gmdate(DATE_ATOM,$latest['until'])],'recordings'=>$list]);
+    // 0.6.7: never - the app always makes them right away from the iPhone's photos (the automation leaves the recorded
+    // periods alone). The app has followed this flag since 0.6.0, so older app versions do the same.
+    json(['available'=>true,'tripsFromRecordings'=>false,'home'=>$home,'active'=>$active!==null,'recording'=>$latest===null?null:['id'=>$latest['id'],'title'=>$latest['title'],'from'=>gmdate(DATE_ATOM,$latest['from']),'until'=>$latest['until']===null?null:gmdate(DATE_ATOM,$latest['until'])],'recordings'=>$list]);
 }
 if($action==='administration') {
     require_once __DIR__.'/device-sync-admin.php';

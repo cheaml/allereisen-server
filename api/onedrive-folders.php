@@ -8,6 +8,8 @@ function onedrive_list_folders(string $path, callable $read): array {
         throw new InvalidArgumentException('Ungültiger OneDrive-Ordnerpfad.', 422);
     }
     $segments=$path===''?[]:explode('/', $path);
+    // Check every segment before the first Graph request ("a//b" used to read "a" first).
+    foreach ($segments as $segment) if ($segment==='' || $segment==='.' || $segment==='..') throw new InvalidArgumentException('Ungültiger OneDrive-Ordnerpfad.', 422);
     $base='https://graph.microsoft.com/v1.0/me/drive/root';
     foreach ($segments as $segment) {
         if ($segment==='' || $segment==='.' || $segment==='..') throw new InvalidArgumentException('Ungültiger OneDrive-Ordnerpfad.', 422);

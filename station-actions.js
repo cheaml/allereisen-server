@@ -10,18 +10,7 @@ window.AtlasStationActions = Object.freeze({
    const data=await response.json();if(!response.ok)throw Error(data.error||'Änderung fehlgeschlagen.');return data;
   };
   let busy=false;
-  const confirmAction=(message,acceptLabel)=>{
-   if(!window.ReiseNativeUI)return Promise.resolve(confirm(message));
-   return new Promise(resolve=>{
-    const dialog=document.createElement('dialog');dialog.className='native-swipe-guide station-action-confirm';
-    dialog.setAttribute('aria-label',acceptLabel+' bestätigen');
-    const text=document.createElement('p');text.textContent=message;
-    const cancel=document.createElement('button');cancel.type='button';cancel.className='edit-link';cancel.textContent='Abbrechen';cancel.onclick=()=>dialog.close();
-    const accept=document.createElement('button');accept.type='button';accept.className='primary';accept.textContent=acceptLabel;
-    let approved=false;accept.onclick=()=>{approved=true;dialog.close();};
-    dialog.append(text,cancel,accept);dialog.addEventListener('close',()=>{dialog.remove();resolve(approved);},{once:true});document.body.append(dialog);dialog.showModal();cancel.focus();
-   });
-  };
+  const confirmAction=(message,acceptLabel)=>window.ReiseConfirm(message,{accept:acceptLabel});
   const run=async action=>{if(busy)return;busy=true;section.querySelectorAll('button,select,input').forEach(n=>n.disabled=true);status.textContent='';try{await action()}catch(error){status.textContent=error.message}finally{busy=false;section.querySelectorAll('button,select,input').forEach(n=>n.disabled=false)}};
   if(!media.length){
    const remove=document.createElement('button');remove.type='button';remove.className='edit-link';remove.textContent='Leere Station löschen';

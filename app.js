@@ -5,7 +5,7 @@ const app=document.querySelector('#app'),image=id=>/^(?:\.\/|https?:)/.test(id)?
 
 const baseTrip={id:'',title:'',folder:'',date:'',media:0,stops:[],cover:'1524413840807-0c3cb6fa808d'};let access={loggedIn:null,isAdmin:false};
 ;;
-async function eraseTrip(id){let trip=trips().find(t=>t.id===id);if(!trip||!confirm(`„${trip.title}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`))return;let button=document.querySelector(`[data-delete-trip="${id}"]`);if(button){button.disabled=true;button.textContent='Wird gelöscht …'};try{if(trip.serverId){let r=await apiFetch('./api/api.php?action=trip',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:trip.serverId})});if(!r.ok)throw new Error('Die Reisedoku konnte auf dem Server nicht gelöscht werden.')}localSave(JSON.parse(localStorage.getItem(tripsKey)||'[]').filter(t=>t.id!==id));remoteTrips=remoteTrips.filter(t=>t.id!==id);render()}catch(error){if(button){button.disabled=false;button.textContent='Reise löschen'}alert(error.message)}}
+async function eraseTrip(id){let trip=trips().find(t=>t.id===id);if(!trip||!await ReiseConfirm(`„${trip.title}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.`))return;let button=document.querySelector(`[data-delete-trip="${id}"]`);if(button){button.disabled=true;button.textContent='Wird gelöscht …'};try{if(trip.serverId){let r=await apiFetch('./api/api.php?action=trip',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:trip.serverId})});if(!r.ok)throw new Error('Die Reisedoku konnte auf dem Server nicht gelöscht werden.')}localSave(JSON.parse(localStorage.getItem(tripsKey)||'[]').filter(t=>t.id!==id));remoteTrips=remoteTrips.filter(t=>t.id!==id);render()}catch(error){if(button){button.disabled=false;button.textContent='Reise löschen'}ReiseNotify.error(error.message)}}
 let leafletLoader;function loadLeaflet(){if(window.L)return Promise.resolve(window.L);if(leafletLoader)return leafletLoader;leafletLoader=new Promise((resolve,reject)=>{let css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.append(css);let script=document.createElement('script');script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';script.onload=()=>resolve(window.L);script.onerror=reject;document.head.append(script)});return leafletLoader}
 
 // Named coastal features are separate from the satellite tiles and route markers.
@@ -271,13 +271,6 @@ let remoteTrips=[];
 let pendingStationMedia = null;
 
 document.querySelector('#archiveMenu')?.addEventListener('click', () => go('#library'));
-const removeMapMenuIcons = () => document.querySelectorAll('.menu-action, .ship-action').forEach(icon => icon.remove());
-new MutationObserver(removeMapMenuIcons).observe(document.body, { childList: true, subtree: true });
-removeMapMenuIcons();
-
-// Die früheren Entwurfsfassungen von renderRoute stehen weiter oben in dieser
-// Datei. Diese finale Fassung ist bewusst die einzige, die von der App genutzt
-// wird: Sie hält Liste und Karte aus derselben Serverantwort konsistent.
 
 function findTripByAnyId(id) {
   return trips().find(entry => entry.id === id || entry.serverId === id);
@@ -397,7 +390,7 @@ async function serverDayView(tripClientId, day) {
           const payload = await result.json().catch(() => ({}));
           if (!result.ok) throw new Error(payload.error || 'Die Tageszusammenfassung konnte nicht gespeichert werden.');
           summaryText.textContent = summary;
-        } catch (error) { alert(error.message || 'Die Tageszusammenfassung konnte nicht gespeichert werden.'); }
+        } catch (error) { ReiseNotify.error(error.message || 'Die Tageszusammenfassung konnte nicht gespeichert werden.'); }
         finally { save.disabled = false; }
       };
       summaryText.after(editor, save);
@@ -435,7 +428,7 @@ async function serverDayView(tripClientId, day) {
             const result = await apiFetch('./api/api.php?action=day-summary-photo', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: tripRecord.serverId, day, media: nextPhoto.preview_id }) });
             if (!result.ok) throw new Error();
             selectedPhoto = nextPhoto;
-          } catch { alert('Das Tagesbild konnte nicht gespeichert werden.'); select.value = selectedPhoto.preview_id; showPhoto(selectedPhoto); }
+          } catch { ReiseNotify.error('Das Tagesbild konnte nicht gespeichert werden.'); select.value = selectedPhoto.preview_id; showPhoto(selectedPhoto); }
           finally { select.disabled = false; }
         };
         photo.append(select);
@@ -496,7 +489,7 @@ document.addEventListener('click', async event => {
     if (localRecord) { localRecord.title = previousTitle; localSave(localRecords); }
     if (remoteRecord) remoteRecord.title = previousTitle;
     render();
-    alert('Der neue Titel konnte nicht auf dem Server gespeichert werden.');
+    ReiseNotify.error('Der neue Titel konnte nicht auf dem Server gespeichert werden.');
   }
 }, true);
 
@@ -520,7 +513,7 @@ document.addEventListener('click', async event => {
     if (!response.ok) throw new Error();
     const remote = remoteTrips.find(entry => entry.id === trip.serverId);
     if (remote) remote.intro = intro;
-  } catch { alert('Der Einstiegstext konnte nicht auf dem Server gespeichert werden.'); }
+  } catch { ReiseNotify.error('Der Einstiegstext konnte nicht auf dem Server gespeichert werden.'); }
 }, true);
 
 document.addEventListener('click', event => {
@@ -597,14 +590,14 @@ async function previewCaptureDates(trip, trigger) {
       apply.disabled = true; cancel.disabled = true; error.textContent = 'Sicherung und Korrektur laufen …';
       try {
         const result = await request({ mode: 'apply', token: data.token, acknowledge_conflicts: acknowledge?.checked || false, day_choices: Object.fromEntries(choices.map(choice => [choice.before, choice.select.value])) });
-        dialog.close(); alert(`${result.changed} Aufnahmedaten korrigiert. Die Sicherung wurde gespeichert (${result.backup}).`);
+        dialog.close(); ReiseNotify(`${result.changed} Aufnahmedaten korrigiert. Die Sicherung wurde gespeichert (${result.backup}).`);
         window.location.reload();
       } catch (failure) { error.textContent = failure.message; apply.disabled = false; cancel.disabled = false; }
     };
     dialog.addEventListener('cancel', event => { if (apply.disabled) event.preventDefault(); });
     buttons.append(cancel, apply); card.append(error, buttons); dialog.append(card);
     dialog.addEventListener('close', () => dialog.remove()); document.body.append(dialog); dialog.showModal();
-  } catch (error) { alert(error.message); }
+  } catch (error) { ReiseNotify.error(error.message); }
   finally { trigger.disabled = false; trigger.textContent = 'Aufnahmedaten aktualisieren'; }
 }
 function renderAdminAccounts(adminAccounts,page) {
@@ -621,10 +614,10 @@ function renderAdminAccounts(adminAccounts,page) {
     try{const response=await apiFetch('./api/api.php?action=admin-accounts',{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Admin-Accounts konnten nicht geladen werden.');if(!page.isConnected)return;
       adminCsrf=data.csrf_token||'';adminForm.hidden=!data.can_manage;accountList.replaceChildren();
       for(const account of data.accounts||[]){const row=document.createElement('div');row.className='admin-account-row';const name=document.createElement('strong');name.textContent=account.display_name||account.email;row.append(name);const detail=document.createElement('small');detail.textContent=(account.email||'')+(account.is_main?' · Geschütztes Hauptkonto':account.microsoft_linked?' · Microsoft verbunden':' · Microsoft-Anmeldung steht aus');row.append(detail);
-        if(data.can_manage&&!account.protected){const remove=document.createElement('button');remove.className='edit-link';remove.type='button';remove.textContent='ADMINRECHTE ENTZIEHEN';remove.onclick=async()=>{if(await (window.ReiseConfirm||confirm)('Adminrechte für '+account.email+' entziehen? Das Konto und vorhandene Gastfreigaben bleiben erhalten.'))changeAdmin('DELETE',account.email);};row.append(remove);}accountList.append(row);}
+        if(data.can_manage&&!account.protected){const remove=document.createElement('button');remove.className='edit-link';remove.type='button';remove.textContent='ADMINRECHTE ENTZIEHEN';remove.onclick=async()=>{if(await ReiseConfirm('Adminrechte für '+account.email+' entziehen? Das Konto und vorhandene Gastfreigaben bleiben erhalten.'))changeAdmin('DELETE',account.email);};row.append(remove);}accountList.append(row);}
     }catch(error){if(page.isConnected)accountList.textContent=error.message;}
   };
-  adminForm.onsubmit=async event=>{event.preventDefault();const email=adminForm.elements.email.value.trim();if(email&&await (window.ReiseConfirm||confirm)(email+' Adminrechte für alle Reisen und Gastfreigaben erteilen?'))changeAdmin('POST',email);};loadAdmins();
+  adminForm.onsubmit=async event=>{event.preventDefault();const email=adminForm.elements.email.value.trim();if(email&&await ReiseConfirm(email+' Adminrechte für alle Reisen und Gastfreigaben erteilen?'))changeAdmin('POST',email);};loadAdmins();
 }
 
 function appendTripOpenActions(host, tripId) {
@@ -664,7 +657,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
           if (!response.ok) throw new Error();
           trip.title = value; document.querySelector('#overviewTitle').textContent = value;
           const cached = remoteTrips.find(record => String(record.id) === String(trip.id)); if (cached) cached.title = value;
-        } catch { alert('Der Titel konnte nicht gespeichert werden.'); }
+        } catch { ReiseNotify.error('Der Titel konnte nicht gespeichert werden.'); }
         finally { saveTitle.disabled = false; }
       };
       const introLabel = document.createElement('label'); introLabel.className = 'trip-participants-label'; introLabel.textContent = 'EINSTIEGSTEXT DER REISE';
@@ -679,7 +672,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
           trip.intro = value;
           document.querySelector('.overview-description').textContent = value;
           const cached = remoteTrips.find(record => String(record.id) === String(trip.id)); if (cached) cached.intro = value;
-        } catch { alert('Der Einstiegstext konnte nicht gespeichert werden.'); }
+        } catch { ReiseNotify.error('Der Einstiegstext konnte nicht gespeichert werden.'); }
         finally { saveIntro.disabled = false; }
       };
       basics.body.append(titleLabel, title, saveTitle, introLabel, intro, saveIntro);
@@ -693,7 +686,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
           const response = await apiFetch('./api/api.php?action=trip-participants', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: trip.id, participants: participants.value }) });
           if (!response.ok) throw new Error(); trip.participants = participants.value.trim();
           const cached = remoteTrips.find(record => String(record.id) === String(trip.id)); if (cached) cached.participants = trip.participants;
-        } catch { alert('Die Teilnehmer konnten nicht gespeichert werden.'); }
+        } catch { ReiseNotify.error('Die Teilnehmer konnten nicht gespeichert werden.'); }
         finally { saveParticipants.disabled = false; }
       };
       basics.body.append(participantsLabel, participants, saveParticipants); autoSaveField(participants, saveParticipants, { allowEmpty: true });
@@ -718,14 +711,14 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
             const removeGuest = document.createElement('button'); removeGuest.type = 'button'; removeGuest.textContent = '×'; removeGuest.title = `${guest.email} Zugriff auf diese Reise entziehen`;
             removeGuest.onclick = async () => {
               const archiveNotice = Number(guest.has_archive_access) ? '\nDie separate Freigabe für das gesamte Archiv bleibt bestehen und muss ebenfalls entfernt werden.' : '';
-              if (!confirm(`${guest.email} den Zugriff auf „${trip.title}“ dauerhaft entziehen?${archiveNotice}`)) return;
+              if (!await ReiseConfirm(`${guest.email} den Zugriff auf „${trip.title}“ dauerhaft entziehen?${archiveNotice}`)) return;
               removeGuest.disabled = true;
               try {
                 const result = await apiFetch('./api/api.php?action=trip-guests', { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: trip.id, email: guest.email }) });
                 const payload = await result.json().catch(() => ({}));
                 if (!result.ok) throw new Error(payload.error || 'Der Zugriff konnte nicht entfernt werden.');
                 await loadTripGuests();
-              } catch (error) { alert(error.message || 'Der Zugriff konnte nicht entfernt werden.'); removeGuest.disabled = false; }
+              } catch (error) { ReiseNotify.error(error.message || 'Der Zugriff konnte nicht entfernt werden.'); removeGuest.disabled = false; }
             };
             row.append(removeGuest); guestList.append(row);
           });
@@ -738,8 +731,8 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
         try {
           const response = await apiFetch('./api/api.php?action=trip-invite', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: trip.id, email }) });
           const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Einladung konnte nicht gesendet werden.');
-          inviteEmail.value = ''; await loadTripGuests(); alert(`Einladung wurde an ${email} gesendet.`);
-        } catch (error) { alert(error.message || 'Einladung konnte nicht gesendet werden.'); }
+          inviteEmail.value = ''; await loadTripGuests(); ReiseNotify(`Einladung wurde an ${email} gesendet.`);
+        } catch (error) { ReiseNotify.error(error.message || 'Einladung konnte nicht gesendet werden.'); }
         finally { sendInvite.disabled = false; }
       };
       guests.body.append(inviteLabel, inviteEmail, sendInvite, guestList);
@@ -772,7 +765,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
             locationHint.firstChild.textContent = 'Kartenpunkt gespeichert · ';
             sessionStorage.setItem('atlas-focus-trip', String(trip.id));
             window.location.assign(`${window.location.pathname}?show-map=${encodeURIComponent(String(trip.id))}#home`);
-          } catch (error) { alert(error.message || 'Der Ort konnte nicht gefunden werden.'); }
+          } catch (error) { ReiseNotify.error(error.message || 'Der Ort konnte nicht gefunden werden.'); }
           finally { locateLocation.disabled = false; locateLocation.textContent = 'Ort suchen & auf Weltkarte zeigen'; }
         };
         const locationSection = managementSection('Hauptort & Karte');
@@ -783,7 +776,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
       sync.disabled = trip.source_provider !== 'onedrive';
       sync.title = 'Mit dem verbundenen OneDrive-Konto abgleichen';
       sync.onclick = async () => {
-        if (!confirm(`„${trip.title}“ mit dem OneDrive-Ordner abgleichen? Neue Fotos und Videos werden ergänzt. Gelöschte Medien werden auch aus den Stationen und dem Bilder-Cache entfernt.`)) return;
+        if (!await ReiseConfirm(`„${trip.title}“ mit dem OneDrive-Ordner abgleichen? Neue Fotos und Videos werden ergänzt. Gelöschte Medien werden auch aus den Stationen und dem Bilder-Cache entfernt.`)) return;
         sync.disabled = true; sync.textContent = 'ABGLEICH LÄUFT …';
         try {
           let syncToken = '', result;
@@ -798,9 +791,9 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
             }
           } while (result.pending);
           stationMediaCache.invalidate();
-          alert(`${result.added_media || 0} neue Medien und ${result.added_stations || 0} neue Stationen ergänzt. ${result.removed_media} gelöschte Medien, ${result.removed_stations} leere Stationen und ${result.removed_cached_thumbnails} zwischengespeicherte Minibilder entfernt. ${result.remaining_media} Medien sind jetzt in der Reise.`);
+          ReiseNotify(`${result.added_media || 0} neue Medien und ${result.added_stations || 0} neue Stationen ergänzt. ${result.removed_media} gelöschte Medien, ${result.removed_stations} leere Stationen und ${result.removed_cached_thumbnails} zwischengespeicherte Minibilder entfernt. ${result.remaining_media} Medien sind jetzt in der Reise.`);
           render();
-        } catch (error) { alert(error.message || 'Der OneDrive-Abgleich ist fehlgeschlagen.'); }
+        } catch (error) { ReiseNotify.error(error.message || 'Der OneDrive-Abgleich ist fehlgeschlagen.'); }
         finally { sync.disabled = false; sync.textContent = 'OneDrive-Bilder abgleichen'; }
       };
       const datedAction = (button, timestamp) => {
@@ -915,10 +908,10 @@ function administration() {
       const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Die Gäste konnten nicht geladen werden.');
       guestList.replaceChildren(); const guests = data.guests || [];
       if (!guests.length) { guestList.textContent = 'Noch kein dauerhafter Archivzugriff vergeben.'; return; }
-      guests.forEach(guest => { const row = document.createElement('span'); row.textContent = guest.email; const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×'; remove.title = `${guest.email} entfernen`; remove.onclick = async () => { if (!confirm(`${guest.email} den Zugriff auf alle Reisen entziehen?`)) return; const response = await apiFetch('./api/api.php?action=all-trips-guests', { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: guest.email }) }); if (!response.ok) { alert('Der Zugriff konnte nicht entfernt werden.'); return; } renderAllTripsGuests(); }; row.append(remove); guestList.append(row); });
+      guests.forEach(guest => { const row = document.createElement('span'); row.textContent = guest.email; const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '×'; remove.title = `${guest.email} entfernen`; remove.onclick = async () => { if (!await ReiseConfirm(`${guest.email} den Zugriff auf alle Reisen entziehen?`)) return; const response = await apiFetch('./api/api.php?action=all-trips-guests', { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: guest.email }) }); if (!response.ok) { ReiseNotify.error('Der Zugriff konnte nicht entfernt werden.'); return; } renderAllTripsGuests(); }; row.append(remove); guestList.append(row); });
     } catch (error) { guestList.textContent = error.message || 'Die Gäste konnten nicht geladen werden.'; }
   };
-  allTripsGuestAccess.querySelector('#allTripsGuestForm').onsubmit = async event => { event.preventDefault(); const input = allTripsGuestAccess.querySelector('#allTripsGuestEmail'); const email = input.value.trim(); if (!email) return; const button = event.currentTarget.querySelector('button'); button.disabled = true; try { const response = await apiFetch('./api/api.php?action=all-trips-guests', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Der Zugriff konnte nicht gespeichert werden.'); input.value = ''; await renderAllTripsGuests(); } catch (error) { alert(error.message || 'Der Zugriff konnte nicht gespeichert werden.'); } finally { button.disabled = false; } };
+  allTripsGuestAccess.querySelector('#allTripsGuestForm').onsubmit = async event => { event.preventDefault(); const input = allTripsGuestAccess.querySelector('#allTripsGuestEmail'); const email = input.value.trim(); if (!email) return; const button = event.currentTarget.querySelector('button'); button.disabled = true; try { const response = await apiFetch('./api/api.php?action=all-trips-guests', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) }); const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Der Zugriff konnte nicht gespeichert werden.'); input.value = ''; await renderAllTripsGuests(); } catch (error) { ReiseNotify.error(error.message || 'Der Zugriff konnte nicht gespeichert werden.'); } finally { button.disabled = false; } };
   if (access.isAdmin) renderAllTripsGuests();
   const importButton = document.createElement('button');
   importButton.className = 'primary admin-import-button';
@@ -1119,9 +1112,9 @@ async function openServerTrip(tripId, stationId = '') {
       if (requestVersion !== tripNavigationVersion) return;
       remoteTrips = data.trips || [];
       trip = remoteTrips.find(record => String(record.id) === id);
-    } catch { alert('Die Reise konnte nicht geladen werden.'); return; }
+    } catch { ReiseNotify.error('Die Reise konnte nicht geladen werden.'); return; }
   }
-  if (!trip || requestVersion !== tripNavigationVersion) { alert('Die Reise ist nicht mehr verfügbar.'); return; }
+  if (!trip || requestVersion !== tripNavigationVersion) { ReiseNotify.error('Die Reise ist nicht mehr verfügbar.'); return; }
   go(`#trip/${trip.id}${stationId ? `/station/${encodeURIComponent(stationId)}` : ''}`);
 }
 
@@ -1166,6 +1159,7 @@ function stationMapLink(tripId, stop) {
 }
 
 let unifiedDayMap = null;
+let pendingTripMapMove = null; // {tripId, stopId}: station to move once the trip map is open (0.6.4)
 /** Administrator or owner of this trip, independent of the management mode (replaces former plain admin checks). */
 function mayEditTrip(tripId) {
   if (access.isAdmin) return true;
@@ -1225,7 +1219,7 @@ async function mountAppleStationMap(host, stops, tripId, { active = '', focus = 
   const located = stops.filter(dayStationCoordinates);
   const map = await window.ReiseAppleMaps.mount(host, {
     markers: located.map(stop => ({ id: String(stop.id), title: stationLabel(stop), number: stop.stationNumber, latitude: Number(stop.latitude), longitude: Number(stop.longitude), tripId, mediaId: stop.preview_id || '', color: stationDotColor(tripRouteColor(tripId)) })),
-    active, focus, onSelect, onDoubleSelect:id=>startStationGroupSlideshow(stops,[id],tripId).catch(error=>alert(error.message)), onCluster: ids => startStationGroupSlideshow(stops,ids,tripId).catch(error=>alert(error.message))
+    active, focus, onSelect, onDoubleSelect:id=>startStationGroupSlideshow(stops,[id],tripId).catch(error=>ReiseNotify.error(error.message)), onCluster: ids => startStationGroupSlideshow(stops,ids,tripId).catch(error=>ReiseNotify.error(error.message))
   });
   if (!map) return null;
   map.connections=new Map();
@@ -1305,7 +1299,7 @@ async function mountDayStationMap(page, tripId, day, stops, activeId) {
   try {
     if (window.ReiseAppleMaps && await window.ReiseAppleMaps.available()) {
       if (!page.isConnected || unifiedDayMap !== state) return;
-      if (!state.map || state.map.removed) {state.map = await mountAppleStationMap(state.node, stops, tripId, { active: activeId, dayConnections: true, onSelect: id => go(`#trip/${tripId}/station/${id}`) });if(state.map)installAppleRouteEditor(state.node,state.map,stops,tripId);}
+      if (!state.map || state.map.removed) {state.map = await mountAppleStationMap(state.node, stops, tripId, { active: activeId, dayConnections: true, onSelect: id => go(`#trip/${tripId}/station/${id}`) })}
       await state.map?.setActive(activeId);
       state.map?.invalidateSize();
       host.querySelector('.day-map-note')?.remove();
@@ -1402,7 +1396,7 @@ function installAdaptiveStationMarkers(map, L, entries) {
     entry.marker.bindTooltip(tooltip, { direction: 'top', offset: [0,-12] });
     let entryClickTimer;
     entry.marker.on('click',()=>{clearTimeout(entryClickTimer);entryClickTimer=setTimeout(()=>{if(map.getContainer().isConnected)entry.open();},420);});
-    entry.marker.on('dblclick',event=>{clearTimeout(entryClickTimer);if(event.originalEvent)L.DomEvent.stop(event.originalEvent);if(String(entry.stop.id).startsWith('main-location-')){entry.open();return;}startStationGroupSlideshow(entries.map(item=>item.stop).filter(Boolean),[entry.stop.id],entry.tripId||entry.stop.trip_id).catch(error=>alert(error.message));});
+    entry.marker.on('dblclick',event=>{clearTimeout(entryClickTimer);if(event.originalEvent)L.DomEvent.stop(event.originalEvent);if(String(entry.stop.id).startsWith('main-location-')){entry.open();return;}startStationGroupSlideshow(entries.map(item=>item.stop).filter(Boolean),[entry.stop.id],entry.tripId||entry.stop.trip_id).catch(error=>ReiseNotify.error(error.message));});
     map.once('unload',()=>clearTimeout(entryClickTimer));
     entry.marker.on('move', update);
   });
@@ -1634,6 +1628,13 @@ function discardImportedTripCache() {
 
 
 async function openStationLocationPicker(tripId, stop, stops = [], onSaved = () => {}) {
+  // 0.6.4 (user decision 28.11.): with Apple Maps (iPhone) positions are changed only on the trip map – the small day
+  // map is too small on a phone. Open the trip map and start moving this station there.
+  if (window.ReiseAppleMaps && await window.ReiseAppleMaps.available()) {
+    pendingTripMapMove = { tripId: String(tripId), stopId: String(stop.id) };
+    go(`#trip/${encodeURIComponent(tripId)}/map/${encodeURIComponent(stop.id)}`);
+    return;
+  }
   const page = document.querySelector('.station-page'), host = page?.querySelector('.day-map-host');
   if (!host) return;
   unifiedDayMap?.locationCleanup?.();
@@ -1679,7 +1680,7 @@ async function openStationLocationPicker(tripId, stop, stops = [], onSaved = () 
       const response = await apiFetch('./api/api.php?action=stop-location', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: stop.id, trip: tripId, name: stop.name, ...selected, confirmed: true }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Die Position konnte nicht gespeichert werden.');
-      Object.assign(stop, selected); cleanup();
+      Object.assign(stop, selected); globalThis.AtlasManualRoutes?.forget?.(tripId); cleanup();
       if (unifiedDayMap === state && page.isConnected) {
         state.map.remove(); unifiedDayMap = null; onSaved();
       }
@@ -1708,7 +1709,7 @@ document.addEventListener('click', async event => {
     const stop = (data.stops || []).find(item => item.id === match[2]);
     if (!response.ok || !stop) throw new Error();
     await openStationLocationPicker(trip.serverId, stop, data.stops || [], () => serverPlace(trip.serverId, stop.id));
-  } catch { alert('Die Position konnte nicht gespeichert werden.'); }
+  } catch { ReiseNotify.error('Die Position konnte nicht gespeichert werden.'); }
 }, true);
 
 // Navigation und initiales Laden verwenden denselben finalen Renderpfad.
@@ -1725,7 +1726,6 @@ async function renderSlideshowStationMap(host, stops, activeStop, tripId, dayOve
     if (window.ReiseAppleMaps && await window.ReiseAppleMaps.available()) {
       if (!host.isConnected) return;
       host.stationMap = await mountAppleStationMap(host, stops.filter(stop => stopDay(stop.starts_at) === stopDay(activeStop.starts_at)), tripId, { active: dayOverview ? '' : activeStop.id, dayConnections: true });
-      if(host.stationMap)installAppleRouteEditor(host,host.stationMap,stops.filter(stop=>stopDay(stop.starts_at)===stopDay(activeStop.starts_at)),tripId);
       if (!dayOverview && !dayStationCoordinates(activeStop)) {
         host.stationMapNote = Object.assign(document.createElement('p'), { className: 'day-map-note', textContent: 'Die neue Station hat keine gespeicherte Position.' }); host.after(host.stationMapNote);
       }
@@ -1745,7 +1745,7 @@ async function renderSlideshowStationMap(host, stops, activeStop, tripId, dayOve
       const marker = L.marker([Number(stop.latitude), Number(stop.longitude)], { icon: L.divIcon({ className: `day-station-dot${active ? ' active' : ''}`, iconSize: [size,size], iconAnchor: [size/2,size/2] }) }).addTo(map);
       const label = document.createElement('span'); label.textContent = stop.name || 'Station'; marker.bindTooltip(label);
       marker.getElement()?.setAttribute('aria-label', `${stop.name || 'Station'}${active ? ', aktive Station' : ''}`);
-      markers.push({marker,stop,active,tripId,number:stop.stationNumber||stops.indexOf(stop)+1,role:active?'station-active':'station-middle',open:()=>startStationGroupSlideshow(stops,[stop.id],tripId).catch(error=>alert(error.message))});
+      markers.push({marker,stop,active,tripId,number:stop.stationNumber||stops.indexOf(stop)+1,role:active?'station-active':'station-middle',open:()=>startStationGroupSlideshow(stops,[stop.id],tripId).catch(error=>ReiseNotify.error(error.message))});
     });
     map.fitBounds(L.latLngBounds(located.map(stop => [Number(stop.latitude), Number(stop.longitude)])), { padding: [28,28], maxZoom: 14 });
     if (!dayOverview) focusActiveStationOnZoom(map, () => activeStop);
@@ -2043,7 +2043,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     if(shareTripId&&typeof shareTrip==='function'){
       const shareButton=document.createElement('button');shareButton.type='button';shareButton.className='media-share-button';
       if(globalThis.ReiseIcons)ReiseIcons.apply(shareButton,'share','Teilen');else{shareButton.textContent='Teilen';shareButton.setAttribute('aria-label','Teilen');}
-      shareButton.onclick=()=>{playing=false;updatePlayback();keepControlsVisible();shareTrip(String(shareTripId)).catch(error=>alert(error.message));};
+      shareButton.onclick=()=>{playing=false;updatePlayback();keepControlsVisible();shareTrip(String(shareTripId)).catch(error=>ReiseNotify.error(error.message));};
       playback.append(shareButton);
     }
     // Map button in the bottom bar ("Tageskarte", a toggle): the day map slides in as a glass window from the top.
@@ -2386,7 +2386,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
       switchingPage = false; showEnd();
     } catch {
       switchingPage = false;
-      if (dialog.open) { playing = false; show(index); alert('Die nächste Station konnte nicht geladen werden.'); }
+      if (dialog.open) { playing = false; show(index); ReiseNotify.error('Die nächste Station konnte nicht geladen werden.'); }
     } finally { switchingPage = false; }
   };
   const retreat = async () => {
@@ -2525,8 +2525,8 @@ function renderHelp() {
       ${viewerView ? viewerCards : `
       <section class="help-card"><span>03 / VERWALTUNG</span><h2>Reisen bearbeiten</h2><p>Öffne eine Reise und wähle „Bearbeiten“; ein zweiter Klick beendet die Bearbeitung. In der Reiseübersicht öffnet „Ganze Reise bearbeiten“ Titel, Beschreibung und Teilnehmer, Gäste und Einladungen, den Foto- und Videoabgleich und „Reise löschen“. Bei Reisen ohne GPS setzt du dort einen Hauptort, bei Reisen ohne Aufnahmedatum ein Reisedatum. Verwaltungsbereiche sind nur für Admins sichtbar. In den Stationsansichten korrigierst du Stationsnamen, Texte und Positionen („Position auf Karte setzen“). Stationen ohne Reisetag tragen ein ? und liegen auf der Reisekarte; unter „Station verwalten“ ordnest du ihnen mit „Datum zuordnen“ einen Tag zu. Originaldateien und Aufnahmezeiten bleiben unverändert.</p></section>
       <section class="help-card"><span>04 / FREIGABEN</span><h2>Zugriff vergeben und entziehen</h2><p>Im Bereich „Zugriff auf alle Reisen“ verwaltest du dauerhafte Archivfreigaben. Für eine einzelne Reise trägst du die E-Mail-Adresse bei „Gast einladen“ ein. Der Gast erhält einen Einmallink. Mit × neben der Adresse entziehst du die Reisefreigabe; eine zusätzliche Archivfreigabe entfernst du separat.</p></section>
-      <section class="help-card"><span>05 / MICROSOFT</span><h2>Import und Einladungen</h2><p>Für den OneDrive-Import und den Versand von Einladungen musst du mit dem Microsoft-Administratorkonto angemeldet sein. Gäste benötigen kein Microsoft-Konto.</p></section>
-      <section class="help-card"><span>06 / IPHONE-APP</span><h2>Reise aufzeichnen</h2><p>Starte vor einer Reise oben auf der Weltkarte „Reise starten“ und beende sie danach mit „Beenden“. Das iPhone merkt sich dazwischen etwa alle 50 Meter den Standort; die Daten bleiben auf dem iPhone und werden nach 6 Monaten gelöscht. Aus jeder Aufzeichnung entsteht genau eine Reise mit den gefahrenen und gegangenen Strecken – auf einem von drei Wegen, den die App selbst wählt: Mit eigenem Server und Reise-Automatik sammelt der Server alle Fotos dieser Zeit aus OneDrive in „Reise ab …“, auch wenn die App geschlossen ist. Mit OneDrive ohne eigene Automatik schlägt dir die App nach dem Beenden oder beim nächsten Öffnen eine Reise aus deinem OneDrive-Kameraordner vor. Ohne OneDrive kommt derselbe Vorschlag aus deiner Fotos-Mediathek – dafür AlleReisen am besten vollen Zugriff auf die Fotos geben (iOS-Einstellungen › AlleReisen › Fotos), sonst findet die App nur die freigegebenen Aufnahmen. Ein Tipp genügt; die Strecken werden gleich eingetragen. Die Einrichtung der Reise-Automatik am eigenen Server beschreibt docs/FOTOAUTOMATIK.md im Server-Repository.</p></section>`}
+      <section class="help-card"><span>05 / MICROSOFT</span><h2>Import und Einladungen</h2><p>Für den OneDrive-Import und den Versand von Einladungen musst du mit dem Microsoft-Administratorkonto angemeldet sein. Gäste benötigen kein Microsoft-Konto.</p><p>Ein Ordner wird genau eine Reise, Unterordner zählen mit; liegen mehrere Reisen in einem Ordner, wähle für jede einen eigenen. Die Reise-Automatik teilt auch ein ganzes Fotoarchiv in Reisen auf (Einstellungen › Reise-Automatik). Neue Reisen entstehen in der iPhone-App mit „Reise starten“ von selbst.</p></section>
+      <section class="help-card"><span>06 / IPHONE-APP</span><h2>Reise aufzeichnen</h2><p>Starte vor einer Reise oben auf der Weltkarte „Reise starten“ und beende sie danach mit „Beenden“. Das iPhone merkt sich dazwischen etwa alle 50 Meter den Standort; die Daten bleiben auf dem iPhone und werden nach 6 Monaten gelöscht. Aus jeder Aufzeichnung entsteht genau eine Reise mit den gefahrenen und gegangenen Strecken – immer direkt auf dem iPhone aus deiner Fotos-Mediathek, ohne auf den Upload zu warten: Läuft die Aufzeichnung länger als 30 Minuten, legt die App die Reise schon unterwegs an und lässt sie bis zum Beenden mitwachsen; sonst schlägt sie dir die Reise nach dem Beenden oder beim nächsten Öffnen vor. Dafür AlleReisen am besten vollen Zugriff auf die Fotos geben (iOS-Einstellungen › AlleReisen › Fotos), sonst findet die App nur die freigegebenen Aufnahmen. Ist OneDrive verbunden, bietet die App an, die Reise auf OneDrive umzustellen, sobald alle ihre Fotos dort sind (auch in der Reise unter „Bearbeiten“ › „Auf OneDrive umstellen“); dann ist sie auch auf dem iPad und auf deiner Website. Eine Reise-Automatik am eigenen Server lässt die Zeit deiner Aufzeichnungen aus, damit keine zweite Reise entsteht. Ein Tipp genügt; die Strecken werden gleich eingetragen. Die Einrichtung der Reise-Automatik am eigenen Server beschreibt docs/FOTOAUTOMATIK.md im Server-Repository.</p></section>`}
     </div>
     <button class="primary help-archive" type="button">Alle Reisen öffnen</button>
     <p class="eyebrow website-version"></p>`;
@@ -2873,7 +2873,7 @@ function openSharedTrip() {
   if (!target) return;
   const id = decodeURIComponent(target.match(/^#trip\/([^/]+)/)[1]);
   const known = remoteTrips.some(record => String(record.id) === id) || localTrips().some(record => String(record.id) === id);
-  if (!known) { alert(shareText('Diese Reise ist für dein Konto nicht freigegeben. Bitte die Person, die sie geteilt hat, dich zur Reise einzuladen.')); location.hash = '#library'; return; }
+  if (!known) { ReiseNotify.error(shareText('Diese Reise ist für dein Konto nicht freigegeben. Bitte die Person, die sie geteilt hat, dich zur Reise einzuladen.')); location.hash = '#library'; return; }
   if (location.hash !== target) location.hash = target;
 }
 async function tripRecordFor(tripId) {
@@ -2889,10 +2889,10 @@ const shareText=value=>window.ReiseI18n?.t?.(value)??value;
 // Shares the link to a trip (Signal, WhatsApp, Mail …). Only people invited to the trip can open it; access stays server-side.
 // Sends the link to a trip via the system share sheet (Signal, WhatsApp, Mail …).
 async function sendTripLink({ title, text, url, tripId }) {
-  if (window.ReiseNative) { const result = await ReiseNative.request('shareTrip', { tripId, title, text, url: url || '' }); if (result && result.shared === false && result.message) alert(shareText(result.message)); return; }
+  if (window.ReiseNative) { const result = await ReiseNative.request('shareTrip', { tripId, title, text, url: url || '' }); if (result && result.shared === false && result.message) ReiseNotify(shareText(result.message)); return; }
   url ||= new URL(location.pathname, location.origin).href + '#trip/' + encodeURIComponent(tripId);
   if (navigator.share) { try { await navigator.share({ title, text, url }); } catch (error) { if (error?.name !== 'AbortError') throw error; } return; }
-  await navigator.clipboard.writeText(text + ' ' + url); alert(shareText('Link kopiert. Du kannst ihn jetzt in Signal, WhatsApp oder einer E-Mail einfügen.'));
+  await navigator.clipboard.writeText(text + ' ' + url); ReiseNotify(shareText('Link kopiert. Du kannst ihn jetzt in Signal, WhatsApp oder einer E-Mail einfügen.'));
 }
 async function tripAdminRequest(operation, method, body, tripId) {
   if (window.ReiseNative) return ReiseNative.request('websiteAdmin', { operation, method, body, ...(tripId ? { trip: tripId } : {}) });
@@ -2925,7 +2925,7 @@ async function shareTrip(tripId) {
   dialog.append(heading, name, form, ready, plain, close); document.body.append(dialog); dialog.showModal();
   dialog.addEventListener('close', () => dialog.remove());
   close.onclick = () => dialog.close();
-  plain.onclick = () => { dialog.close(); sendTripLink({ title, text: plainText, tripId: id }).catch(error => alert(error.message)); };
+  plain.onclick = () => { dialog.close(); sendTripLink({ title, text: plainText, tripId: id }).catch(error => ReiseNotify.error(error.message)); };
   tripAdminRequest('guest-emails', 'GET', {}, null).then(data => { for (const address of data.emails || []) { const option = document.createElement('option'); option.value = address; known.append(option); } }).catch(() => {});
   form.onsubmit = async event => {
     event.preventDefault(); invite.disabled = true; status.textContent = shareText('Einladung wird erstellt …');
@@ -2934,12 +2934,12 @@ async function shareTrip(tripId) {
       const result = await tripAdminRequest('trip-invite', 'POST', { trip: id, email: address, deliver: 'link' }, id);
       if (!result?.url) throw Error(shareText('Der Server hat keinen Einladungslink geliefert. Bitte den Server aktualisieren.'));
       const text = title + ' – ' + shareText('Einladung zur Reise mit Karte und Diashow. Der Link gilt 7 Tage und nur für dich:');
-      const send = () => sendTripLink({ title, text, url: result.url, tripId: id }).catch(error => alert(error.message));
+      const send = () => sendTripLink({ title, text, url: result.url, tripId: id }).catch(error => ReiseNotify.error(error.message));
       form.hidden = true; plain.hidden = true; close.textContent = shareText('Fertig'); ready.hidden = false; status.textContent = '';
       const done = el('p', '', 'share-sheet-done'); done.textContent = shareText('Einladung ist bereit für') + ' ' + address;
       const sendButton = el('button', 'Über Signal, WhatsApp … senden', 'primary'); sendButton.type = 'button'; sendButton.onclick = send;
       const copy = el('button', 'Link kopieren', 'edit-link'); copy.type = 'button';
-      copy.onclick = () => navigator.clipboard.writeText(text + ' ' + result.url).then(() => { copy.textContent = shareText('Kopiert'); }).catch(error => alert(error.message));
+      copy.onclick = () => navigator.clipboard.writeText(text + ' ' + result.url).then(() => { copy.textContent = shareText('Kopiert'); }).catch(error => ReiseNotify.error(error.message));
       ready.replaceChildren(done, sendButton, copy);
       if (window.ReiseNative) send();
     } catch (error) {
@@ -2982,11 +2982,12 @@ function autoSaveField(field, button, { allowEmpty = false } = {}) {
     // original alert be given back for sure (two fields saved at once mixed up their errors).
     let failed = '';
     const execute = async () => {
-      const originalAlert = window.alert;
-      window.alert = message => { failed = String(message || 'Speichern fehlgeschlagen.'); };
+      // The save buttons report errors with ReiseNotify (0.6.4); here the message goes next to the field instead.
+      const originalNotify = window.ReiseNotify, catchMessage = message => { failed = String(message || 'Speichern fehlgeschlagen.'); };
+      window.ReiseNotify = Object.assign(catchMessage, { error: catchMessage });
       try { await button.onclick?.(new MouseEvent('click')); }
       catch (error) { failed = error?.message || 'Speichern fehlgeschlagen.'; }
-      finally { window.alert = originalAlert; }
+      finally { window.ReiseNotify = originalNotify; }
     };
     running = autoSaveField.queue = (autoSaveField.queue || Promise.resolve()).then(execute, execute);
     try { await running; } finally { running = null; }
@@ -3029,7 +3030,7 @@ function mountTripEditButton(tripId) {
   const button = document.createElement('button'); button.type = 'button'; button.className = 'trip-edit-open';
   button.textContent = tripEditing(tripId) ? 'Bearbeiten aktiv' : 'Bearbeiten';
   button.setAttribute('aria-pressed', String(tripEditing(tripId)));
-  button.onclick = () => openTripEditor(tripId).catch(error => alert(error.message));
+  button.onclick = () => openTripEditor(tripId).catch(error => ReiseNotify.error(error.message));
   document.body.append(button);
   document.body.style.setProperty('--trip-edit-width', button.offsetWidth + 'px');
 }
@@ -3059,7 +3060,7 @@ async function mountTripEditorInline(host, tripRecord) {
   const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'edit-link trip-editor-delete'; remove.textContent = 'Reise löschen';
   remove.onclick = async () => {
     // A failed deletion (e.g. catalogue not writable) is reported; the trip stays and can be deleted again.
-    if (window.ReiseNativeUI?.deleteTrip) { remove.disabled = true; try { if (await ReiseNativeUI.deleteTrip(tripId)) { setTripEditing(tripId, false); go('#library'); } } catch (error) { alert(error.message || 'Die Reise konnte nicht gelöscht werden. Bitte erneut versuchen.'); } finally { remove.disabled = false; } return; }
+    if (window.ReiseNativeUI?.deleteTrip) { remove.disabled = true; try { if (await ReiseNativeUI.deleteTrip(tripId)) { setTripEditing(tripId, false); go('#library'); } } catch (error) { ReiseNotify.error(error.message || 'Die Reise konnte nicht gelöscht werden. Bitte erneut versuchen.'); } finally { remove.disabled = false; } return; }
     await eraseTrip(tripRecord.id); if (!remoteTrips.some(t => String(t.id) === tripId)) { setTripEditing(tripId, false); go('#library'); }
   };
   const removeNote = document.createElement('p'); removeNote.className = 'hint'; removeNote.textContent = 'Löscht die Reise mit Texten und Stationen. Die Originalfotos und Videos bleiben an ihrem Speicherort.';
@@ -3172,10 +3173,10 @@ async function renderAppleWorldMap(node, allStops) {
         map.remove = () => { window.removeEventListener('atlas-route-changed', changed); remove(); };
       }
       map.onSelect=id=>{const stop=stops.find(stop=>String(stop.id)===id);if(stop)openServerTrip(stop.trip_id);};
-      map.onDoubleSelect=id=>{const stop=stops.find(stop=>String(stop.id)===id);if(!stop)return;if(String(id).startsWith('main-location-'))openServerTrip(stop.trip_id);else startStationGroupSlideshow(stops,[id],stop.trip_id).catch(error=>alert(error.message));};
-      map.onCluster=ids=>startStationGroupSlideshow(stops,ids).catch(error=>alert(error.message));
+      map.onDoubleSelect=id=>{const stop=stops.find(stop=>String(stop.id)===id);if(!stop)return;if(String(id).startsWith('main-location-'))openServerTrip(stop.trip_id);else startStationGroupSlideshow(stops,[id],stop.trip_id).catch(error=>ReiseNotify.error(error.message));};
+      map.onCluster=ids=>startStationGroupSlideshow(stops,ids).catch(error=>ReiseNotify.error(error.message));
       map.connections=new Map();
-      map.onRoute=key=>{const connection=map.connections.get(key);if(connection&&mayEditTrip(connection.tripId))openAppleRouteEditor(stops.filter(stop=>String(stop.trip_id)===String(connection.tripId)),connection.tripId,connection).catch(error=>alert(error.message));};
+      map.onRoute=key=>{const connection=map.connections.get(key);if(connection&&mayEditTrip(connection.tripId))editAppleRoute({panel:node,appleMap:map,tripId:connection.tripId,stops:stops.filter(stop=>String(stop.trip_id)===String(connection.tripId)),key,onSaved:()=>{}}).catch(error=>ReiseNotify.error(error.message));};
       const groups = new Map(),routes=[];
       for (const stop of stops) { const key=String(stop.trip_id);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(stop); }
       for(const [trip,group] of groups){
@@ -3229,74 +3230,6 @@ async function renderAppleWorldMap(node, allStops) {
   select.onchange=()=>{node.dataset.year=select.value;TripSearch.set('map',{...TripSearch.get('map'),year:select.value});focusTrip=null;draw().catch(()=>{if(node.isConnected)node.textContent='Die Weltkarte konnte nicht geladen werden.';});};
   await draw();
   if(focusTrip){sessionStorage.removeItem('atlas-focus-trip');if(new URLSearchParams(location.search).has('show-map'))history.replaceState(null,'',`${location.pathname}${location.hash}`);focusTrip=null;}
-}
-function installAppleRouteEditor(host, map, stops, tripId) {
-  if(map.routeEditorInstalled||!mayEditTrip(tripId)||stops.filter(dayStationCoordinates).length<2||!globalThis.AtlasManualRoutes)return;
-  map.routeEditorInstalled=true;
-  map.onRoute=key=>{const connection=map.connections?.get(key);if(connection&&canEditTrip(tripId))return openAppleRouteEditor(stops,tripId,connection).catch(error=>alert(error.message));};
-}
-async function openAppleRouteEditor(stops,tripId,connection) {
-  if(!connection)return;
-  const located=stops.filter(dayStationCoordinates);
-  if(!mayEditTrip(tripId)||window.ReiseNativeUI?.isReadOnlyTrip?.(tripId)||located.length<2||!globalThis.AtlasManualRoutes)return;
-  document.querySelector('.apple-route-dialog')?.close();
-  document.querySelector('.media-lightbox [aria-label="Diashow pausieren"]')?.click();
-    const dialog = document.createElement('dialog'); dialog.className = 'apple-route-dialog';
-    const connectionIndex=located.findIndex((stop,index)=>String(stop.id)===connection.fromId&&String(located[index+1]?.id)===connection.toId);
-    if(connectionIndex<0)return;
-    dialog.innerHTML = '<h2>Verbindungsstrecke bearbeiten</h2><p class="apple-route-endpoints"></p><p>Die Verbindung beginnt bei den beiden Stationen. Jeder neue Zwischenpunkt teilt den nächstgelegenen Abschnitt und verbindet seine beiden Nachbarn. Start und Ziel bleiben fest.</p><div class="apple-route-map"></div><div class="apple-route-points"></div><p role="status"></p><div class="apple-route-actions"></div>';
-    dialog.querySelector('.apple-route-endpoints').textContent=(located[connectionIndex].name||'Station')+' → '+(located[connectionIndex+1].name||'Station');
-    const node = dialog.querySelector('.apple-route-map'), list = dialog.querySelector('.apple-route-points'), status = dialog.querySelector('[role="status"]'), actions = dialog.querySelector('.apple-route-actions');
-    let editor, draft, from, to, busy = false, version = 0;
-    const action = (label, callback) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = callback; actions.append(b); return b; };
-    const redraw = () => {
-      if (!editor || !draft) return;
-      editor.route('draft', draft).catch(error => status.textContent = error.message);
-      editor.setWaypoints?.(draft.slice(1,-1));
-      list.replaceChildren();
-      draft.slice(1, -1).forEach((point, index) => {
-        const row = document.createElement('div'); row.className = 'apple-route-point';
-        for (let coordinate = 0; coordinate < 2; coordinate++) {
-          const input = document.createElement('input'); input.type = 'number'; input.step = 'any'; input.value = point[coordinate].toFixed(6); input.setAttribute('aria-label', (coordinate ? 'Längengrad' : 'Breitengrad') + ' Zwischenpunkt ' + (index + 1));
-          input.onchange = () => { const value = Number(input.value); if (input.value && Number.isFinite(value) && Math.abs(value) <= (coordinate ? 180 : 90)) { draft[index + 1][coordinate] = value; redraw(); } else { input.value = point[coordinate].toFixed(6); status.textContent = 'Bitte gültige Koordinaten eingeben.'; } }; row.append(input);
-        }
-        const remove = document.createElement('button'); remove.textContent = 'Entfernen'; remove.onclick = () => { if (!busy) { draft.splice(index + 1, 1); redraw(); } }; row.append(remove); list.append(row);
-      });
-      status.textContent = (draft.length - 2) + ' Zwischenpunkte';
-    };
-    const choose = async () => {
-      const request = ++version; editor?.remove(); editor = null; draft = null; list.replaceChildren();
-      const a = located[connectionIndex], b = located[connectionIndex + 1]; from = [Number(a.latitude), Number(a.longitude)]; to = [Number(b.latitude), Number(b.longitude)];
-      actions.querySelectorAll('button').forEach(b => { if (b !== close) b.disabled = true; });
-      status.textContent = 'Strecke wird geladen …';
-      try {
-        const points = await AtlasManualRoutes.draft(tripId, from, to);
-        if (request !== version || !dialog.isConnected) return;
-        if (points?.error) throw new Error('Die Strecke konnte nicht geladen werden.');
-        draft = (points?.length >= 2 ? points : [from, to]).map(p => [...p]);
-        if (draft.length > 200) draft = draft.filter((_, i) => i === 0 || i === draft.length - 1 || i % Math.ceil(draft.length / 198) === 0);
-        draft[0] = [...from]; draft[draft.length - 1] = [...to];
-        editor = await window.ReiseAppleMaps.mount(node, { markers: [a, b].map(stop => ({ id: String(stop.id), title: stop.name || 'Station', latitude: Number(stop.latitude), longitude: Number(stop.longitude) })), onPick: p => {
-          if (busy || !draft || draft.length >= 200) return;
-          const point = [p.lat, p.lng], scale = Math.cos(p.lat * Math.PI / 180); let nearest = Infinity, after = 0;
-          for (let n = 0; n < draft.length - 1; n++) { const start = draft[n], end = draft[n + 1], dx = (end[1] - start[1]) * scale, dy = end[0] - start[0]; const t = Math.max(0, Math.min(1, ((point[1] - start[1]) * scale * dx + (point[0] - start[0]) * dy) / (dx * dx + dy * dy || 1))); const distance = Math.hypot((point[1] - start[1]) * scale - t * dx, point[0] - start[0] - t * dy); if (distance < nearest) { nearest = distance; after = n; } }
-          draft.splice(after + 1, 0, point); editor.setSelection(null); redraw();
-        } });
-        if (request !== version || !dialog.isConnected) { editor?.remove(); return; }
-        await editor?.setPicking(true); redraw();
-        actions.querySelectorAll('button').forEach(b => b.disabled = false);
-      } catch (error) { status.textContent = error.message; }
-    };
-    const commit = async reset => {
-      if (busy || !draft) return; busy = true; dialog.querySelectorAll('button,input').forEach(b => b.disabled = true);
-      try { await AtlasManualRoutes.save(tripId, from, to, reset ? null : draft); dialog.close(); }
-      catch (error) { status.textContent = error.message; }
-      finally { busy = false; dialog.querySelectorAll('button,input').forEach(b => b.disabled = false); }
-    };
-    action('SPEICHERN', () => commit(false)); const close = action('ABBRECHEN', () => { if (!busy) dialog.close(); }); action('Automatische Strecke wiederherstellen', () => commit(true));
-    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    dialog.addEventListener('close', () => { version++; editor?.remove(); dialog.remove(); });
-    document.body.append(dialog); dialog.showModal(); await choose();
 }
 
 function fitWorldMapLabels(map, L, stops, markers, titles) {
@@ -3598,7 +3531,7 @@ async function serverPlace(tripId, stopId) {
             page.querySelector('.station-page-head h1').textContent = stationLabel(stop);
             const selectedName = page.querySelector('.station-day button.selected b'); if (selectedName) selectedName.textContent = stationLabel(stop);
             return true;
-          } catch (error) { alert(error.message || 'Name konnte nicht gespeichert werden.'); return false; }
+          } catch (error) { ReiseNotify.error(error.message || 'Name konnte nicht gespeichert werden.'); return false; }
           finally { saveName.disabled = false; }
         };
         saveName.onclick = () => saveStationName(nameInput.value.trim());
@@ -3671,7 +3604,7 @@ async function serverPlace(tripId, stopId) {
         try {
           const response = await apiFetch('./api/api.php?action=stop', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: stop.id, trip: tripRecord.id, summary }) });
           if (!response.ok) throw new Error(); stationNote.textContent = summary;
-        } catch { alert('Die Notiz konnte nicht gespeichert werden.'); }
+        } catch { ReiseNotify.error('Die Notiz konnte nicht gespeichert werden.'); }
         finally { saveNote.disabled = false; }
       };
       noteSection.append(textarea, saveNote); autoSaveField(textarea, saveNote);
@@ -3701,7 +3634,7 @@ async function serverPlace(tripId, stopId) {
       save.onclick = async () => {
         if (!input.value.trim()) { input.focus(); return; } save.disabled = true;
         try { const response = await apiFetch('./api/api.php?action=day-summary', { method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trip: tripRecord.id, day, summary: input.value.trim() }) }); if (!response.ok) throw new Error(); summaryTarget.textContent = input.value.trim(); /* 0.6.0: stays open - it is saved while typing too */ }
-        catch { alert('Die Tageszusammenfassung konnte nicht gespeichert werden.'); } finally { save.disabled = false; }
+        catch { ReiseNotify.error('Die Tageszusammenfassung konnte nicht gespeichert werden.'); } finally { save.disabled = false; }
       };
       details.append(input, save); summaryCopy.append(details); autoSaveField(input, save);
     }
@@ -3777,7 +3710,7 @@ async function serverPlace(tripId, stopId) {
       pendingStationMedia = null;
       const firstLink = first ? page.querySelector('[data-media-lightbox]') : [...page.querySelectorAll('[data-media-lightbox]')].find(entry => entry.dataset.mediaId === mediaId);
       firstLink?.click();
-      if (first && !firstLink) alert('Für diese Station sind keine Fotos oder Videos vorhanden.');
+      if (first && !firstLink) ReiseNotify('Für diese Station sind keine Fotos oder Videos vorhanden.');
     }
   } catch {
     if (pendingStationMedia && String(pendingStationMedia.tripId) === String(tripRecord.id) && String(pendingStationMedia.stopId) === String(stopId)) pendingStationMedia = null;
@@ -3807,7 +3740,7 @@ function updateMediaRemoveBar(page, tripId) {
 async function removeSelectedMedia(page, tripId, button) {
   const ids = [...page.querySelectorAll('.media-remove-pick input:checked')].map(box => box.value);
   if (!ids.length) return;
-  const ask = window.ReiseConfirm ? window.ReiseConfirm : async message => confirm(message);
+  const ask = ReiseConfirm;
   if (!await ask(ids.length + (ids.length === 1 ? ' Aufnahme' : ' Aufnahmen') + ' aus dieser Reise entfernen? Die Originale bleiben erhalten.')) return;
   button.disabled = true;
   try {
@@ -3816,7 +3749,7 @@ async function removeSelectedMedia(page, tripId, button) {
     if (typeof stationMediaCache !== 'undefined') stationMediaCache.invalidate?.();
     const emptied = ids.length >= page.querySelectorAll('.media-remove-pick input').length;
     if (emptied) go('#trip/' + tripId + '/days'); else render();
-  } catch (error) { alert(error.message); button.disabled = false; }
+  } catch (error) { ReiseNotify.error(error.message); button.disabled = false; }
 }
 // Edit mode: move selected photos/videos to another trip. In the target they join a station of the same
 // day nearby or get a new station named after the day; originals stay where they are.
@@ -3851,7 +3784,7 @@ async function moveSelectedMedia(page, tripId, button) {
       dialog.close();
       const emptied = ids.length >= page.querySelectorAll('.media-remove-pick input').length;
       if (emptied) go('#trip/' + tripId + '/days'); else render();
-    } catch (error) { alert(error.message); run.disabled = false; button.disabled = false; }
+    } catch (error) { ReiseNotify.error(error.message); run.disabled = false; button.disabled = false; }
   };
 }
 async function renderRoute(serverId) {
@@ -3897,7 +3830,11 @@ async function renderRoute(serverId) {
       const main = window.ReiseNativeUI ? data.main_location : null;
       if (main && dayStationCoordinates(main)) {
         if (window.ReiseAppleMaps && await window.ReiseAppleMaps.available()) {
-          await window.ReiseAppleMaps.mount(mapNode, { markers: [{ id: String(main.id), title: 'Hauptort: ' + (main.name || 'Reise'), latitude: Number(main.latitude), longitude: Number(main.longitude) }], onSelect: () => stopsNode.querySelector('button')?.click() }); return;
+          const map = await window.ReiseAppleMaps.mount(mapNode, { markers: [{ id: String(main.id), title: 'Hauptort: ' + (main.name || 'Reise'), latitude: Number(main.latitude), longitude: Number(main.longitude) }], onSelect: () => stopsNode.querySelector('button')?.click() });
+          // No station has a position yet: in edit mode the note lists them, so they can be placed on this map
+          // (tester report 29.11., build 239: the note was missing for such trips).
+          if (map && mapNode.isConnected) mountTripMapEditBar(mapNode, serverId, stops, map);
+          return;
         }
         const L = await loadLeaflet(); if (!mapNode.isConnected) return;
         const map = L.map(mapNode, { scrollWheelZoom: true }).setView([Number(main.latitude), Number(main.longitude)], 10);
@@ -3916,7 +3853,14 @@ async function renderRoute(serverId) {
       if (!mapNode.isConnected) return;
       const focus = location.hash.match(/^#trip\/[^/]+\/map\/([^/]+)$/)?.[1];
       const map = await mountAppleStationMap(mapNode, stops, serverId, { focus: focus ? decodeURIComponent(focus) : '', onSelect: id => go(`#trip/${encodeURIComponent(serverId)}/station/${encodeURIComponent(id)}`) });
-      if (map) installAppleRouteEditor(mapNode, map, stops, serverId);
+      if (map) { installAppleRouteEditor(mapNode, map, stops, serverId); mountTripMapEditBar(mapNode, serverId, stops, map); }
+      // „Position korrigieren“ on a station page: move it here, then back to the station.
+      const move = pendingTripMapMove;
+      if (map && move && move.tripId === String(serverId)) {
+        pendingTripMapMove = null;
+        const stop = stops.find(entry => String(entry.id) === move.stopId);
+        if (stop) void moveAppleStation({ panel: mapNode.parentElement, appleMap: map, tripId: serverId, stop, onSaved: () => go(`#trip/${encodeURIComponent(serverId)}/station/${encodeURIComponent(stop.id)}`) });
+      }
       return;
     }
     const L = await loadLeaflet();
@@ -3939,7 +3883,7 @@ async function renderRoute(serverId) {
         marker.on('dragstart', () => marker.__previousPosition = marker.getLatLng());
         marker.on('dragend', async () => {
           const point = marker.getLatLng();
-          if (!confirm(`Neue Position für „${stop.name || 'Station'}“ speichern?`)) {
+          if (!await ReiseConfirm(`Neue Position für „${stop.name || 'Station'}“ speichern?`)) {
             marker.setLatLng(marker.__previousPosition); return;
           }
           marker.dragging.disable();
@@ -3949,6 +3893,7 @@ async function renderRoute(serverId) {
               body: JSON.stringify({ id: stop.id, trip: serverId, name: stop.name || 'Station', latitude: point.lat, longitude: point.lng, confirmed: true })
             });
             if (!response.ok) throw new Error();
+            globalThis.AtlasManualRoutes?.forget?.(serverId);
             stop.latitude = point.lat; stop.longitude = point.lng;
             points[index] = [point.lat, point.lng];
             map.removeLayer(routeArrows);
@@ -3956,12 +3901,13 @@ async function renderRoute(serverId) {
             marker.bindTooltip(stop.name || 'Station', { direction: 'top', offset: [0, -8] });
           } catch {
             marker.setLatLng(marker.__previousPosition);
-            alert('Die Position konnte nicht gespeichert werden.');
+            ReiseNotify.error('Die Position konnte nicht gespeichert werden.');
           } finally { marker.dragging.enable(); }
         });
       }
     });
     installAdaptiveStationMarkers(map, L, routeMarkers);
+    mountTripMapEditBar(mapNode, serverId, stops, null);
     const focusId = location.hash.match(/^#trip\/[^/]+\/map\/([^/]+)$/)?.[1];
     const focusStop = focusId ? geo.find(stop => String(stop.id) === decodeURIComponent(focusId)) : null;
     const summary = mapNode.closest('.map-page')?.querySelector('.hero-copy');

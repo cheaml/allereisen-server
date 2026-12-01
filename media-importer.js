@@ -16,7 +16,7 @@ async function renderMediaImporter({ app, access, go, onImported }) {
       <ul class="source-folder-list" aria-label="OneDrive-Ordnerbaum"></ul>
       <div class="source-folder-actions"><button class="primary source-folder-use" type="button">Diesen Ordner verwenden</button><button class="secondary source-folder-close" type="button">Schließen</button></div>
     </section>
-    <p class="source-hint hint"></p><button class="secondary source-connect" type="button" hidden>Dropbox verbinden</button>
+    <p class="source-hint hint"></p><p class="hint import-one-trip">Ein Ordner wird eine Reise, Unterordner zählen mit. Liegen mehrere Reisen in einem Ordner, wähle für jede einen eigenen.</p><button class="secondary source-connect" type="button" hidden>Dropbox verbinden</button>
     <p class="source-status" role="status" aria-live="polite">Medienquellen werden geladen …</p>
     <div class="import-actions"><button class="primary source-submit" disabled>Import starten</button><button class="secondary source-cancel" type="button">Zurück zum Archiv</button></div>
   </form>`;
@@ -155,7 +155,7 @@ async function renderMediaImporter({ app, access, go, onImported }) {
           let result = await api.json(provider === 'local' ? 'local-import' : provider === 'dropbox' ? 'dropbox-import' : 'import', { method: 'POST', csrf, body });
           while (result.pending) { status.textContent = `Aufnahmedaten prüfen: ${result.total - result.remaining} von ${result.total}`; result = await api.json('import', { method: 'POST', csrf, body: { ...body, import_token: result.import_token } }); }
           record = result.trip;
-          if(record?.publication_status==='pending')alert('Die Reise wurde importiert und wartet auf Freigabe durch den Hauptadmin. Bis dahin können nur du und die Hauptadmins sie ansehen.');
+          if(record?.publication_status==='pending')ReiseNotify('Die Reise wurde importiert und wartet auf Freigabe durch den Hauptadmin. Bis dahin können nur du und die Hauptadmins sie ansehen.');
         if (page.isConnected) onImported(record);
       } catch (error) { status.textContent = error.message; }
       finally { running = false; [...fields].forEach(field => field.disabled = false); fields.title.disabled = !!fields.trip.value; }

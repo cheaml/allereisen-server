@@ -8,6 +8,21 @@
     return value.map(n => Math.round(n * 1e7) / 1e7);
   };
   const key = (from, to) => JSON.stringify([point(from), point(to)]);
+  const meters = (a, b) => { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) * r / 2), y = (b[0] - a[0]) * r; return Math.hypot(x, y) * 6371000; };
+  // 0.6.6: a saved route whose stations moved a little (up to 300 m, e.g. a position taken from another photo) still
+  // belongs to them: it is shown with its ends at the current positions and saved there on the next change.
+  function find(routes, from, to) {
+    const exact = routes.get(key(from, to));
+    if (exact) return { points: exact };
+    const f = point(from), t = point(to);
+    for (const [routeKey, points] of routes) {
+      const [a, b] = JSON.parse(routeKey);
+      if (!Array.isArray(points) || points.length < 2 || meters(a, f) > 300 || meters(b, t) > 300) continue;
+      const moved = points.map(p => [...p]); moved[0] = [...f]; moved[moved.length - 1] = [...t];
+      return { points: moved, previous: { from: a, to: b } };
+    }
+    return null;
+  }
   async function request(trip, body) {
     const response = await window.AtlasApi.fetch('./api/api.php?action=manual-routes' + (body ? '' : '&trip=' + encodeURIComponent(trip)), {
       credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000),
@@ -27,27 +42,35 @@
   }
   async function resolve(trip, from, to, automatic) {
     try {
-      const routes = await load(trip), saved = routes.get(key(from, to));
+      const saved = find(await load(trip), from, to)?.points;
       if (saved) return saved;
     } catch { /* Existing automatic connections remain available during an outage. */ }
     return automatic();
   }
-  async function save(trip, from, to, points) {
+  // recorded: the way comes from the trip recording; the server keeps it as the original, and saving null
+  // ("Automatische Strecke") then returns to it (0.6.4). The answer says which points are shown now.
+  async function save(trip, from, to, points, { recorded = false } = {}) {
     from = point(from); to = point(to);
     if (points !== null) {
       if (!Array.isArray(points) || points.length < 2 || points.length > 200) throw new Error('Bitte höchstens 198 Zwischenpunkte verwenden.');
       points = points.map(point);
       if (JSON.stringify(points[0]) !== JSON.stringify(from) || JSON.stringify(points.at(-1)) !== JSON.stringify(to)) throw new Error('Start und Ziel müssen an den Stationen bleiben.');
     }
-    await request(trip, { from, to, points });
+    const previous = find(await load(trip).catch(() => new Map()), from, to)?.previous;
+    const answer = await request(trip, { from, to, points, ...(recorded ? { recorded: true } : {}), ...(previous ? { previous } : {}) });
+    if (answer && Object.hasOwn(answer, 'points')) points = Array.isArray(answer.points) ? answer.points : null;
     // Update the local catalog too, so existing maps immediately use the correction.
     const routes = await load(trip).catch(() => new Map());
+    if (previous) routes.delete(key(previous.from, previous.to));
     if (points === null) routes.delete(key(from, to)); else routes.set(key(from, to), points);
     catalogs.set(trip, Promise.resolve(routes));
     window.dispatchEvent(new CustomEvent('atlas-route-changed', { detail: { trip } }));
   }
+  // 0.6.6: a station of the trip was moved; the server (or the device) moved its routes along. Drop the local catalog
+  // so the next drawing loads them at the new positions instead of showing a straight line.
+  function forget(trip) { catalogs.delete(trip); }
   async function draft(trip,from,to) {
-    const saved=(await load(trip)).get(key(from,to));
+    const saved=find(await load(trip),from,to)?.points;
     return (saved||[point(from),point(to)]).map(p=>[...p]);
   }
   function bind({ map, L, group, segment, from, to, tripId, refresh }) {
@@ -134,8 +157,8 @@
     map.once('unload', cleanup);
     group.once('remove', cleanup);
     const controls=window.ReiseNativeUI||window.ReiseWebUI;
-    if(String(controls?.pendingRouteEditTripId)===String(tripId)){delete controls.pendingRouteEditTripId;open().catch(error=>alert(error.message));}
+    if(String(controls?.pendingRouteEditTripId)===String(tripId)){delete controls.pendingRouteEditTripId;open().catch(error=>ReiseNotify.error(error.message));}
     return { update: points => hit.setLatLngs(points) };
   }
-  window.AtlasManualRoutes = Object.freeze({ resolve, save, bind, draft });
+  window.AtlasManualRoutes = Object.freeze({ resolve, save, bind, draft, forget });
 })();

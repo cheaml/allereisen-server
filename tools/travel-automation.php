@@ -21,8 +21,7 @@ try{
     // 0.4.1: an active trip recording from the app runs the automation every ten minutes, also at night-only setting.
     // 0.6.0: not when it is off - then the app makes the trip right away from the iPhone's photos (travel-recording
     // reports tripsFromRecordings=false) and switches it to OneDrive later.
-    $recordingActive=travel_recording_active(travel_recordings(travel_private_directory($settingsPath,$s['ownerEmail'])))!==null;
-    if($recordingActive&&!empty($s['enabled']))$s['frequentRuns']=true;
+    // 0.6.7: the app makes every recording's trip itself, so a recording no longer speeds up the automation.
     if($mode==='night'){$daytime=!travel_is_night($s,new DateTimeImmutable('now'));if($daytime&&empty($s['frequentRuns'])){echo '{"status":"outside_night_window","jobsStarted":false}'.PHP_EOL;exit(0);}$mode='run';}
     if($mode==='validate'){echo '{"status":"configuration_valid","jobsStarted":false}'.PHP_EOL;exit(0);}
     $private=travel_private_directory($settingsPath,$s['ownerEmail']);
@@ -65,5 +64,9 @@ try{
     };
     $backup=static function(string $day)use($private,$dbFactory,$owner):void{$path=$private.'/catalog-before-'.$day.'.json';if(is_file($path))return;$db=$dbFactory();$db->beginTransaction();try{$q=$db->prepare('SELECT * FROM trips WHERE user_id=?');$q->execute([$owner['id']]);$data=['trips'=>$q->fetchAll(PDO::FETCH_ASSOC)];foreach(['trip_stops','media_items','trip_day_summaries'] as $table){$q=$db->prepare('SELECT x.* FROM '.$table.' x JOIN trips t ON t.id=x.trip_id WHERE t.user_id=?');$q->execute([$owner['id']]);$data[$table]=$q->fetchAll(PDO::FETCH_ASSOC);}$db->commit();travel_save($path,$data);}catch(Throwable $error){if($db->inTransaction())$db->rollBack();throw $error;}};
     $runner=new TravelAutomationRunner($s,$private,['account'=>$owner['account_id'],'drive'=>$owner['drive_id'],'root'=>$rootItem['id']],fn($chain,$next)=>$graph->children($chain,$next,$scope),$metadata,$register,$backup);
-    echo json_encode($runner->run($source,new DateTimeImmutable('now'),$mode==='dry-run'),JSON_UNESCAPED_SLASHES).PHP_EOL;
+    $outcome=$runner->run($source,new DateTimeImmutable('now'),$mode==='dry-run');
+    // 0.6.1: stations the automation made carry only their date; they get their place name here, so the website and the
+    // family page show it even when the iPhone app is not opened. Best effort: a failure never fails the run.
+    if($mode==='run'){try{require_once $root.'/api/station-names.php';$outcome['stationsNamed']=station_name_dated($dbFactory(),(int)$owner['id'],$config);$outcome['stationsWithoutPosition']=station_name_without_position($dbFactory(),(int)$owner['id']);}catch(Throwable){}}
+    echo json_encode($outcome,JSON_UNESCAPED_SLASHES).PHP_EOL;
 }catch(Throwable $error){$reason=travel_reason($error);if(isset($private)&&is_dir($private)&&in_array($mode??'', ['run','dry-run'],true))travel_save($private.($mode==='dry-run'?'/preview-status.json':'/status.json'),['at'=>gmdate(DATE_ATOM),'status'=>'error','reason'=>$reason]);echo json_encode(['status'=>'error','reason'=>$reason]).PHP_EOL;exit(1);}

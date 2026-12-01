@@ -568,3 +568,17 @@
 .account-deletion .danger{background:#a4302a;color:#fff;min-height:44px}
 .account-deletion .danger:disabled{opacity:.45;cursor:not-allowed}
 html:root body .account-deletion button.primary.danger.danger{background:#a4302a!important;border-color:#a4302a!important;color:#fff!important}
+/* 0.6.4 dialogs.js: notices instead of alert(), confirmation dialog instead of confirm() (website and apps). */
+.reise-notice{position:fixed;z-index:3000;left:16px;right:16px;bottom:calc(16px + var(--app-bar-space,0px) + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;box-sizing:border-box;display:flex;align-items:flex-start;gap:8px;padding:12px 8px 12px 16px;border:1px solid var(--line,#d8d0c2);border-left:5px solid var(--pine,#26473e);border-radius:18px;background:var(--paper,#f4f0e8);color:var(--ink,#18211f);box-shadow:0 8px 28px #0000002e;font:15px/1.45 var(--font-body,system-ui),sans-serif;animation:reise-notice-in .18s ease-out}
+.reise-notice p{flex:1;min-width:0;margin:2px 0;overflow-wrap:anywhere}
+.reise-notice-error{border-left-color:#a4302a}
+.reise-notice-close{flex:none;width:44px;height:44px;margin:-8px 0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:22px;line-height:1;cursor:pointer}
+@keyframes reise-notice-in{from{opacity:0;transform:translateY(12px)}}
+.reise-confirm{width:min(420px,calc(100% - 32px));box-sizing:border-box;padding:24px;border:1px solid var(--line,#d8d0c2);border-radius:24px;background:var(--paper,#f4f0e8);color:var(--ink,#18211f);box-shadow:0 20px 70px #0005}
+.reise-confirm::backdrop{background:#10251e80}
+.reise-confirm h2{margin:0 0 8px;font:500 24px/1.2 var(--font-heading,serif),serif}
+.reise-confirm p{margin:0 0 18px;font:16px/1.5 var(--font-body,system-ui),sans-serif}
+.reise-confirm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+.reise-confirm-actions button{min-height:44px;min-width:120px}
+.native-swipe-guide.reise-confirm .reise-confirm-actions{display:grid;grid-template-columns:1fr 1fr}
+.native-swipe-guide.reise-confirm .reise-confirm-actions button{min-width:0}

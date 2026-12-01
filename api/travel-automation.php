@@ -51,6 +51,11 @@ function travel_recording_short(array $r):bool {return $r['until']!==null&&$r['u
 function travel_recording_for(array $recordings,int $capture):?array {
     foreach($recordings as $r)if(!travel_recording_short($r)&&$capture>=$r['from']-TRAVEL_RECORDING_MARGIN&&($r['until']===null||$capture<=$r['until']+TRAVEL_RECORDING_MARGIN))return $r;return null;
 }
+/** 0.6.7: the recording whose period (with margin) holds the capture - also a short or still young one. Such captures
+ * are the app's (see run()); only deleting the recording gives them back to the automation. */
+function travel_recording_reserving(array $recordings,int $capture):?array {
+    foreach($recordings as $r)if($capture>=$r['from']-TRAVEL_RECORDING_MARGIN&&($r['until']===null||$capture<=$r['until']+TRAVEL_RECORDING_MARGIN))return $r;return null;
+}
 /** Participant name of the automation owner (as set in the app); new automatic trips start with it. */
 function travel_owner_participant(string $privateDirectory):?string {
     $file=$privateDirectory.'/participant.json';if(!is_file($file))return null;
@@ -82,7 +87,8 @@ function travel_recording_change(string $privateDirectory,string $mode,int $now,
         $recordings=array_values(array_filter($recordings,static fn($r)=>!(travel_recording_short($r)&&abs($r['from']-$from)<=300)));
     }
     elseif($mode!=='start')throw new InvalidArgumentException('invalid_recording_mode');
-    travel_save($privateDirectory.'/recordings.json',array_slice($recordings,-50));
+    // 0.6.7: kept longer - a recording dropped from the list would give its captures back to the automation.
+    travel_save($privateDirectory.'/recordings.json',array_slice($recordings,-500));
     return $recordings;
 }
 
@@ -114,8 +120,9 @@ final class TravelAutomationRunner {
 
     public function run(array $source,DateTimeImmutable $now,bool $dryRun=false):array {
         $s=$this->settings;$path=$this->private.($dryRun?'/preview-state.json':'/state.json');
-        // An active trip recording from the app: run as with "every ten minutes", also when otherwise off or nightly.
-        $recordings=travel_recordings($this->private);if(travel_recording_active($recordings)!==null){$s['enabled']=true;$s['frequentRuns']=true;}
+        // 0.6.7: a running trip recording no longer switches the automation on or to every ten minutes - the app makes
+        // the recording's trip itself (see the recording block below).
+        $recordings=travel_recordings($this->private);
         $identity=hash('sha256',json_encode($this->identity,JSON_THROW_ON_ERROR));
         $state=is_file($path)?json_decode((string)file_get_contents($path),true,256,JSON_THROW_ON_ERROR):[
             'schema'=>2,'identity'=>$identity,'activatedAt'=>$now->getTimestamp(),'events'=>[],'jobs'=>[],'trips'=>[],'seen'=>[],'excludedTargets'=>[]];
@@ -202,7 +209,7 @@ final class TravelAutomationRunner {
                             $captured=$m;
                             $decision=travel_classify($m,$s);$stamp=$decision['capture']??null;
                             // Inside a trip recording a capture at home is a journey capture like any other.
-                            $recording=$stamp!==null?travel_recording_for($recordings,$stamp):null;
+                            $recording=$stamp!==null?travel_recording_reserving($recordings,$stamp):null;
                             $homeInRecording=$recording!==null&&$decision['outcome']==='home';if($homeInRecording)$decision['outcome']='away';
                             if(($decision['captureSource']??null)==='file-created'){$m['takenAt']=gmdate('Y-m-d\TH:i:s\Z',$stamp);$m['captureSource']='file-created';}
                             $state['seen'][$id]=['name'=>$item['name'],'version'=>$version,'rules'=>$rules,'review'=>$decision['outcome']==='review','reason'=>$decision['reason'],'retryAfter'=>$now->getTimestamp()+86400,'media'=>$captured,'place'=>$read['place']??'Reise'];
@@ -220,34 +227,24 @@ final class TravelAutomationRunner {
         }
         $persist();
         if(!$scan&&!$blocked){
-            // Captures of a trip recording form that recording's trip directly; the usual planning sees only the rest.
-            // 0.4.2: a running recording waits until it is 30 minutes old; a finished short or deleted one gives its
-            // captures back to the usual planning (a capture at home counts as home again).
-            $byRecording=array_column($recordings,null,'id');$waiting=[];
-            // Captures stored before a recording rule applied to them (e.g. seconds before the start, before the 10-minute
-            // margin existed) and not yet in a trip join the recording now; they are never read again otherwise.
+            // 0.6.7: captures of a trip recording belong to the app. It makes the recording's trip right away from the
+            // iPhone's photos (device-sync reports tripsFromRecordings=false) and switches it to OneDrive later; the
+            // automation leaves these captures out of its planning, so no second trip appears. Until 0.6.6 the automation
+            // made the trip itself, which stayed empty until its next run (nightly: the next night). Captures that already
+            // have a job (trips made that way before) are left as they are. Deleting the recording gives its captures back
+            // (a capture at home counts as home again).
+            $byRecording=array_column($recordings,null,'id');$reserved=[];
             foreach($state['events'] as $id=>$e){
                 if(isset($e['recording'])||isset($state['jobs'][$id])||!is_int($e['capture']??null))continue;
-                $r=travel_recording_for($recordings,$e['capture']);if($r===null)continue;
+                $r=travel_recording_reserving($recordings,$e['capture']);if($r===null)continue;
                 $state['events'][$id]['recording']=$r['id'];if($e['outcome']==='home'){$state['events'][$id]['outcome']='away';$state['events'][$id]['homeInRecording']=true;}
             }
             foreach($state['events'] as $id=>$e){
-                if(!isset($e['recording'])||isset($state['jobs'][$id]))continue;$r=$byRecording[$e['recording']]??null;
-                if($r!==null&&$r['until']===null&&$now->getTimestamp()-$r['from']<TRAVEL_RECORDING_MIN){$waiting[$id]=true;continue;}
-                if($r===null||travel_recording_short($r)){unset($state['events'][$id]['recording']);if(!empty($e['homeInRecording']))$state['events'][$id]['outcome']='home';unset($state['events'][$id]['homeInRecording']);}
+                if(!isset($e['recording'])||isset($state['jobs'][$id]))continue;
+                if(isset($byRecording[$e['recording']])){$reserved[$id]=true;continue;}
+                unset($state['events'][$id]['recording']);if(!empty($e['homeInRecording']))$state['events'][$id]['outcome']='home';unset($state['events'][$id]['homeInRecording']);
             }
-            $recorded=array_filter($state['events'],static fn($e,$id)=>isset($e['recording'])&&!isset($waiting[$id]),ARRAY_FILTER_USE_BOTH);
-            $plan=travel_plan(array_diff_key($state['events'],$recorded,$waiting),$state['trips'],['quietDays'=>$s['quietDays'],'homeBreakHours'=>$s['homeBreakHours']]);
-            $titles=array_column($recordings,'title','id');
-            foreach($recorded as $id=>$event){
-                $rid=$event['recording'];$tripId=$state['recordingTrips'][$rid]??null;
-                if($tripId===null||!isset($state['trips'][$tripId])){$tripId=automation_uuid();$state['recordingTrips'][$rid]=$tripId;
-                    $state['trips'][$tripId]=['id'=>$tripId,'title'=>$titles[$rid]??'Aufgezeichnete Reise','targetPath'=>'reise://'.$tripId,'first'=>$event['capture'],'last'=>$event['capture'],'recording'=>$rid];}
-                $state['trips'][$tripId]['first']=min($state['trips'][$tripId]['first'],$event['capture']);$state['trips'][$tripId]['last']=max($state['trips'][$tripId]['last'],$event['capture']);
-                $plan['assignments'][$id]=$tripId;
-            }
-            // Small copy for the app (device-sync travel-recording), without reading the large state.
-            if(!$dryRun&&$recorded)travel_save($this->private.'/recording-trips.json',$state['recordingTrips']??[]);
+            $plan=travel_plan(array_diff_key($state['events'],$reserved),$state['trips'],['quietDays'=>$s['quietDays'],'homeBreakHours'=>$s['homeBreakHours']]);
             foreach($plan['assignments'] as $id=>$tripId){
                 if(!isset($state['jobs'][$id])){$state['events'][$id]['tripId']=$tripId;$state['jobs'][$id]=$state['events'][$id]+['tripId'=>$tripId,'status'=>'discovered','stationRadiusKm'=>isset($state['events'][$id]['recording'])?TRAVEL_RECORDING_STATION_KM:$s['stationRadiusKm']];}
                 if(($state['jobs'][$id]['blocked']??null)==='late-home-splits-existing-trip'||($state['jobs'][$id]['blocked']??null)==='multiple-existing-trips-in-segment')unset($state['jobs'][$id]['blocked']);

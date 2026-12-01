@@ -27,6 +27,12 @@ return [
   // Several e-mail addresses if the person signs in with more than one account.
   // Example: 'personal_pages' => ['anna' => ['name' => 'Anna', 'emails' => ['anna@example.org']]],
   'personal_pages' => [],
+  // Optional: shared Microsoft sign-in with sister sites on one domain (api/shared-sso.php), e.g. '.example.org'.
+  // 'shared_cookie_domain' => '.example.org',
+  // Optional: photos for a family website (api/family-photos.php, e.g. a Joomla "Fotoschachtel" module).
+  // At least 32 random characters, the same value in the family site's module settings; empty = switched off.
+  // Each family member sees there only the trips they may see here.
+  'family_feed_secret' => '',
   // Dropbox OAuth callback: app_url + /api/dropbox.php
   'dropbox_client_id' => '',
   'dropbox_client_secret' => '',

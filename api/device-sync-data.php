@@ -103,7 +103,7 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
     $q=$db->prepare('SELECT user_id FROM trips WHERE id=? FOR UPDATE');$q->execute([$id]);$existing=$q->fetchColumn();
     if($existing!==false&&(int)$existing!==$owner)throw new RuntimeException('Reise-ID bereits vergeben.',403);
     $q=$db->prepare('SELECT payload FROM device_sync_receipts WHERE request_hash=? AND user_id=? AND trip_id=?');$q->execute([$requestHash,$owner,$id]);$receipt=$q->fetchColumn();if($receipt!==false){$db->commit();return json_decode($receipt,true,512,JSON_THROW_ON_ERROR);}
-    $backupId=null;$oldIds=[];
+    $backupId=null;$oldIds=[];$oldStopPositions=[];
     if($update){
         if($existing===false)throw new RuntimeException('Die Webreise ist nicht mehr vorhanden. Bitte als neue Reise veröffentlichen.',409);
         foreach(['trip_stops','media_items','trip_day_summaries','trip_manual_routes'] as $table){$q=$db->prepare('SELECT trip_id FROM '.$table.' WHERE trip_id=? FOR UPDATE');$q->execute([$id]);$q->fetchAll();}
@@ -113,6 +113,8 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
         $backupId=uuid();$q=$db->prepare('INSERT INTO device_sync_backups(id,trip_id,user_id,revision,device_label,payload) VALUES(?,?,?,?,?,?)');$q->execute([$backupId,$id,$owner,$before['revision'],mb_substr((string)($input['deviceLabel']??'App'),0,100),json_encode($before,JSON_THROW_ON_ERROR)]);
         foreach($before['trip']['media'] as $m)$oldIds[$m['reference']['originalReference']]=$m['reference']['id'];
         // Keep the trip row, its owner, guests and invitations intact.
+        // 0.6.6: station positions before the upload, so saved routes follow a station that moved (see below).
+        $q=$db->prepare('SELECT id,latitude,longitude FROM trip_stops WHERE trip_id=? AND latitude IS NOT NULL AND longitude IS NOT NULL');$q->execute([$id]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $s)$oldStopPositions[(string)$s['id']]=[(float)$s['latitude'],(float)$s['longitude']];
         foreach(['trip_day_summaries','media_items','trip_manual_routes','trip_stops'] as $table){$q=$db->prepare('DELETE FROM '.$table.' WHERE trip_id=?');$q->execute([$id]);}
         $q=$db->prepare('UPDATE trips SET title=?,intro=?,media_count=?,source_folder=?,updated_at=CURRENT_TIMESTAMP WHERE id=?');$q->execute([$title,(string)($t['summary']??''),count($media),$root,$id]);
     }else{
@@ -147,8 +149,10 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
     $manualDates=trip_manual_dates($extra);if($manualDates!==null){if(!trip_manual_dates_supported($db))throw new RuntimeException('Bitte den Server für manuelle Reisedaten aktualisieren.',422);$q=$db->prepare('UPDATE trips SET manual_starts_on=?,manual_ends_on=? WHERE id=?');$q->execute([$manualDates[0],$manualDates[1],$id]);}
     require_once __DIR__.'/manual-routes.php';
     foreach($metadata as $key=>$fields){$prefix=$id.'/day/';if(str_starts_with($key,$prefix)&&preg_match('/^\d{4}-\d{2}-\d{2}$/D',substr($key,strlen($prefix)))){$q=$db->prepare('INSERT INTO trip_day_summaries(trip_id,day_date,summary,photo_media_id) VALUES(?,?,?,?)');$q->execute([$id,substr($key,strlen($prefix)),(string)($fields['summary']??''),$mediaIds[$fields['photo_media_id']??'']??null]);}
-        if(str_starts_with($key,$id.'/route/manual:')&&!empty($fields['value'])){[$from,$to,$points]=manual_route_validate($fields['value']);if($points!==null){$q=$db->prepare('INSERT INTO trip_manual_routes(trip_id,route_key,payload) VALUES(?,?,?)');$q->execute([$id,hash('sha256',json_encode([$from,$to],JSON_PRESERVE_ZERO_FRACTION)),json_encode(['from'=>$from,'to'=>$to,'points'=>$points],JSON_THROW_ON_ERROR)]);}}
+        if(str_starts_with($key,$id.'/route/manual:')&&!empty($fields['value'])){[$from,$to,$points]=manual_route_validate($fields['value']);$routePayload=manual_route_payload($from,$to,$points,$fields['value'],false);if($routePayload!==null){$q=$db->prepare('INSERT INTO trip_manual_routes(trip_id,route_key,payload) VALUES(?,?,?)');$q->execute([$id,hash('sha256',json_encode([$from,$to],JSON_PRESERVE_ZERO_FRACTION)),json_encode($routePayload,JSON_THROW_ON_ERROR)]);}}
     }
+    // 0.6.6: a station that now lies elsewhere takes its saved routes along (they are bound to the station, not to a spot).
+    if($oldStopPositions){$q=$db->prepare('SELECT id,latitude,longitude FROM trip_stops WHERE trip_id=? AND latitude IS NOT NULL AND longitude IS NOT NULL');$q->execute([$id]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $s){$was=$oldStopPositions[(string)$s['id']]??null;if($was!==null)manual_routes_follow_stop($db,$id,$was,[(float)$s['latitude'],(float)$s['longitude']]);}}
     foreach($metadata as $key=>$fields){$prefix=$id.'/day/';if(str_starts_with($key,$prefix)&&array_key_exists('steps',$fields)){$day=substr($key,strlen($prefix));$steps=$fields['steps']===null?null:trip_steps_validate($fields['steps'],$day);$q=$db->prepare('DELETE FROM trip_day_steps WHERE trip_id=? AND day_date=?');$q->execute([$id,$day]);if($steps!==null){$q=$db->prepare('INSERT INTO trip_day_steps(trip_id,day_date,payload) VALUES(?,?,?)');$q->execute([$id,$day,$steps]);}}}
     $q=$db->prepare('UPDATE trips SET starts_on=(SELECT DATE(MIN(taken_at)) FROM media_items WHERE trip_id=?),ends_on=(SELECT DATE(MAX(taken_at)) FROM media_items WHERE trip_id=?) WHERE id=?');$q->execute([$id,$id,$id]);
     $reply=['created'=>!$update,'backupId'=>$backupId,'snapshot'=>device_sync_export($db,$owner,$id)];

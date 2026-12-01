@@ -9,64 +9,7 @@ $action=$_GET['action'] ?? ''; $userId=(int)($_SESSION['user_id']??0);
 // other requests while waiting for OneDrive images on the same session.
 if ($_SERVER['REQUEST_METHOD']==='GET' && $action!=='media-sources') session_write_close();
 require_once __DIR__ . '/trip-access.php';
-function is_latin_station_name(string $name): bool {
-  return $name!=='' && preg_match('/^[\p{Latin}\p{M}\p{N}\p{P}\p{Z}]+$/u',$name)===1;
-}
-function latin_place_name(array $place, ?string $preferred, string $fallback): string {
-  $details=is_array($place['namedetails']??null)?$place['namedetails']:[];
-  foreach([$preferred,$details['name:de']??null,$details['name:en']??null,$details['int_name']??null] as $candidate){
-    $candidate=trim((string)$candidate); if(is_latin_station_name($candidate))return substr($candidate,0,255);
-  }
-  return substr($fallback,0,255);
-}
-function station_place_parts(array $place): array {
-  $address=is_array($place['address']??null)?$place['address']:[];
-  $pick=static function(array $keys) use($address): string {
-    foreach($keys as $key){$value=trim((string)($address[$key]??''));if($value!==''&&is_latin_station_name($value))return $value;}
-    return '';
-  };
-  $island=$pick(['island']);
-  if($island!=='')$island=trim((string)preg_replace('/^(?:otok|island|insel)\s+/iu','',$island));
-  return ['island'=>$island,'locality'=>$pick(['hamlet','village','town','city','municipality'])];
-}
-function station_import_name(array $place, string $fallback): string {
-  $parts=station_place_parts($place);$island=$parts['island'];$locality=$parts['locality'];
-  if($locality!==''&&$island!==''&&mb_strtolower($locality)!==mb_strtolower($island))return mb_substr($locality.' · Insel '.$island,0,255);
-  if($island!=='')return mb_substr('Insel '.$island,0,255);
-  if($locality!=='')return mb_substr($locality,0,255);
-  return latin_place_name($place,null,$fallback);
-}
-function station_reverse_lookup(float $latitude, float $longitude, array $config): ?array {
-  static $remoteUnavailable=false;
-  $directory=__DIR__.'/cache/geocode';
-  if(!is_dir($directory)&&!@mkdir($directory,0750,true))return null;
-  $guard=__DIR__.'/cache/.htaccess';
-  if(!is_file($guard)&&@file_put_contents($guard,"Require all denied\nOptions -Indexes\n")===false)return null;
-  $key=hash('sha256',number_format($latitude,5,'.','').','.number_format($longitude,5,'.',''));
-  $path=$directory.'/'.$key.'.json';
-  $cached=@file_get_contents($path);
-  if($cached!==false){$data=json_decode($cached,true);if(is_array($data))return is_array($data['address']??null)?$data:null;}
-  if($remoteUnavailable)return null;
-  $lock=@fopen($directory.'/.request-lock','c+');if(!$lock||!flock($lock,LOCK_EX)){if($lock)fclose($lock);return null;}
-  try {
-    $cached=@file_get_contents($path);
-    if($cached!==false){$data=json_decode($cached,true);if(is_array($data))return is_array($data['address']??null)?$data:null;}
-    rewind($lock);$last=(float)stream_get_contents($lock);
-    $delay=1.1-(microtime(true)-$last);if($delay>0)usleep((int)ceil($delay*1000000));
-    $url=($config['nominatim_reverse_url']??'https://nominatim.openstreetmap.org/reverse').'?'.http_build_query(['format'=>'jsonv2','zoom'=>13,'lat'=>$latitude,'lon'=>$longitude,'addressdetails'=>1,'namedetails'=>1,'accept-language'=>'de,en'], '', '&', PHP_QUERY_RFC3986);
-    $ch=curl_init($url);
-    curl_setopt_array($ch,[CURLOPT_HTTPHEADER=>['Accept: application/json','User-Agent: AlleReisen/1.0'.(!empty($config['app_url'])?' ('.$config['app_url'].')':'')],CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>15]);
-    $raw=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
-    rewind($lock);ftruncate($lock,0);fwrite($lock,(string)microtime(true));fflush($lock);
-    $data=$status===200?json_decode((string)$raw,true):null;
-    if($status===404||($status===200&&(!is_array($data)||!is_array($data['address']??null)))){
-      @file_put_contents($path,'{}',LOCK_EX);return null;
-    }
-    if(!is_array($data)||!is_array($data['address']??null)){$remoteUnavailable=true;return null;}
-    if(@file_put_contents($path,json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),LOCK_EX)===false){$remoteUnavailable=true;return null;}
-    return $data;
-  } finally { flock($lock,LOCK_UN);fclose($lock); }
-}
+require_once __DIR__.'/station-names.php';
 if ($action==='session') { $familyAvailable=false; if(!$userId)json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false]); $q=$db->prepare('SELECT display_name,email,is_admin,microsoft_id FROM users WHERE id=?');$q->execute([$userId]);$user=$q->fetch();if(!$user){$_SESSION=[];json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false]);}$home=$config['home_location']??null;$homeLocation=is_array($home)&&is_numeric($home['latitude']??null)&&is_numeric($home['longitude']??null)&&abs((float)$home['latitude'])<=90&&abs((float)$home['longitude'])<=180?['latitude'=>(float)$home['latitude'],'longitude'=>(float)$home['longitude']]:null;json(['home_location'=>$homeLocation,'family_circle_available'=>$familyAvailable,'travel_automation_available'=>user_is_admin($db,$userId)&&!empty($user['microsoft_id'])&&($_SESSION['auth_method']??'microsoft')==='microsoft'&&!empty($config['travel_automation_settings_file']),'local_archive'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE,'online_archive_url'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE?($config['online_archive_url']??''):null,'user'=>$user,'logged_in'=>true,'is_admin'=>user_is_admin($db,$userId),'can_import'=>user_can_import($db,$userId),'can_approve_trips'=>user_can_approve_trips($db,$userId),'is_microsoft'=>(bool)($user['microsoft_id']??false)&&($_SESSION['auth_method']??'microsoft')==='microsoft','is_guest'=>($_SESSION['auth_method']??'microsoft')==='guest']); }
 if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   $userId=require_user();
@@ -547,7 +490,9 @@ if ($action==='trip-main-location-geocode' && $_SERVER['REQUEST_METHOD']==='POST
   $mainName='Hauptort: '.$location;
   $existing=$db->prepare("SELECT id FROM trip_stops WHERE trip_id=? AND name LIKE 'Hauptort%' ORDER BY position LIMIT 1");$existing->execute([$id]);$stopId=(string)$existing->fetchColumn();
   if($stopId!==''){
+    $before=$db->prepare('SELECT latitude,longitude FROM trip_stops WHERE id=? AND trip_id=?');$before->execute([$stopId,$id]);$before=$before->fetch(PDO::FETCH_ASSOC);
     $q=$db->prepare('UPDATE trip_stops SET name=?,latitude=?,longitude=? WHERE id=? AND trip_id=?');$q->execute([$mainName,$latitude,$longitude,$stopId,$id]);
+    if($before&&$before['latitude']!==null&&$before['longitude']!==null){require_once __DIR__.'/manual-routes.php';try{manual_routes_follow_stop($db,$id,[(float)$before['latitude'],(float)$before['longitude']],[$latitude,$longitude]);}catch(Throwable $e){error_log('route follow: '.$e->getMessage());}}
   }else{
     $position=$db->prepare('SELECT COALESCE(MAX(position)+1,0) FROM trip_stops WHERE trip_id=?');$position->execute([$id]);$next=(int)$position->fetchColumn();
     $firstMedia=$db->prepare('SELECT MIN(taken_at) FROM media_items WHERE trip_id=?');$firstMedia->execute([$id]);$firstAt=$firstMedia->fetchColumn() ?: null;
@@ -606,9 +551,13 @@ if ($action==='stop-location' && $_SERVER['REQUEST_METHOD']==='PATCH') {
   if(!$id||!$trip||$name===''||$latitude===null||$longitude===null||!is_latin_station_name($name))json(['error'=>'Bitte einen Ortsnamen in lateinischer Schrift verwenden.'],422);
   if(($input['confirmed']??false)!==true)json(['error'=>'Position change requires explicit confirmation.'],409);
   if($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180)json(['error'=>'Coordinates are outside the valid map range.'],422);
+  // 0.6.6: saved routes at the old position move with the station.
+  $before=$db->prepare('SELECT latitude,longitude FROM trip_stops WHERE id=? AND trip_id=?');$before->execute([$id,$trip]);$before=$before->fetch(PDO::FETCH_ASSOC);
   $q=$db->prepare('UPDATE trip_stops SET name=?,latitude=?,longitude=? WHERE id=? AND trip_id=?');$q->execute([substr($name,0,255),$latitude,$longitude,$id,$trip]);
   if($q->rowCount()===0){$exists=$db->prepare('SELECT id FROM trip_stops WHERE id=? AND trip_id=?');$exists->execute([$id,$trip]);if(!$exists->fetchColumn())json(['error'=>'Station nicht gefunden'],404);}
-  json(['ok'=>true]);
+  $routesMoved=0;
+  if($before&&$before['latitude']!==null&&$before['longitude']!==null){require_once __DIR__.'/manual-routes.php';try{$routesMoved=manual_routes_follow_stop($db,$trip,[(float)$before['latitude'],(float)$before['longitude']],[$latitude,$longitude]);}catch(Throwable $e){error_log('route follow: '.$e->getMessage());}}
+  json(['ok'=>true,'routes_moved'=>$routesMoved]);
 }
 if ($action==='restore-trip-locations-disabled' && $_SERVER['REQUEST_METHOD']==='POST') {
   require_admin($db); $trip=(string)($input['trip']??''); if($trip==='')json(['error'=>'Reise fehlt'],422);
