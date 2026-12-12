@@ -52,6 +52,7 @@ function account_delete(PDO $db,array $config,int $userId,string $confirmEmail,s
     if($blocker=account_delete_blocker($db,$config,$user))throw new AccountDeleteError($blocker,409);
     $q=$db->prepare('SELECT m.id FROM media_items m JOIN trips t ON t.id=m.trip_id WHERE t.user_id=?');$q->execute([$userId]);
     $mediaIds=array_map('strval',$q->fetchAll(PDO::FETCH_COLUMN));
+    $q=$db->prepare('SELECT id FROM trips WHERE user_id=?');$q->execute([$userId]);$tripIds=array_map('strval',$q->fetchAll(PDO::FETCH_COLUMN));
     $counts=['trips'=>0,'media'=>count($mediaIds),'previews'=>0];
     $db->beginTransaction();
     try {
@@ -73,6 +74,9 @@ function account_delete(PDO $db,array $config,int $userId,string $confirmEmail,s
         $safe=preg_replace('/[^a-zA-Z0-9-]/','',$id);if($safe==='')continue;
         foreach(['small','medium','large','fullscreen'] as $size){$path=$thumbnailDirectory.'/'.$safe.'-'.$size.'.jpg';if(is_file($path)&&@unlink($path))$counts['previews']++;}
     }
+    // 0.8: stored iPhone photos of the deleted trips (media-uploads.php).
+    require_once __DIR__.'/media-uploads.php';$uploads=upload_settings($config);
+    foreach($tripIds as $trip)upload_cleanup($db,$uploads,$trip);
     return ['ok'=>true]+$counts;
 }
 

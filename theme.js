@@ -7,7 +7,7 @@
   const apply = () => {
     const choice = read(), dark = choice === 'dark' || (choice === 'system' && query.matches);
     root.dataset.theme = dark ? 'dark' : 'light'; root.dataset.themeChoice = choice; root.style.colorScheme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121715' : '#f8eddc');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e1726' : '#f4f7f8');
     window.dispatchEvent(new CustomEvent('ReiseThemeChanged', { detail: { choice, dark } }));
   };
   query.addEventListener?.('change', apply);

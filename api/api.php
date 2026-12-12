@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/account-kind.php';
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__.'/capture-time.php';
@@ -10,7 +11,7 @@ $action=$_GET['action'] ?? ''; $userId=(int)($_SESSION['user_id']??0);
 if ($_SERVER['REQUEST_METHOD']==='GET' && $action!=='media-sources') session_write_close();
 require_once __DIR__ . '/trip-access.php';
 require_once __DIR__.'/station-names.php';
-if ($action==='session') { $familyAvailable=false; if(!$userId)json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false]); $q=$db->prepare('SELECT display_name,email,is_admin,microsoft_id FROM users WHERE id=?');$q->execute([$userId]);$user=$q->fetch();if(!$user){$_SESSION=[];json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false]);}$home=$config['home_location']??null;$homeLocation=is_array($home)&&is_numeric($home['latitude']??null)&&is_numeric($home['longitude']??null)&&abs((float)$home['latitude'])<=90&&abs((float)$home['longitude'])<=180?['latitude'=>(float)$home['latitude'],'longitude'=>(float)$home['longitude']]:null;json(['home_location'=>$homeLocation,'family_circle_available'=>$familyAvailable,'travel_automation_available'=>user_is_admin($db,$userId)&&!empty($user['microsoft_id'])&&($_SESSION['auth_method']??'microsoft')==='microsoft'&&!empty($config['travel_automation_settings_file']),'local_archive'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE,'online_archive_url'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE?($config['online_archive_url']??''):null,'user'=>$user,'logged_in'=>true,'is_admin'=>user_is_admin($db,$userId),'can_import'=>user_can_import($db,$userId),'can_approve_trips'=>user_can_approve_trips($db,$userId),'is_microsoft'=>(bool)($user['microsoft_id']??false)&&($_SESSION['auth_method']??'microsoft')==='microsoft','is_guest'=>($_SESSION['auth_method']??'microsoft')==='guest']); }
+if ($action==='session') { $familyAvailable=false; if(!$userId)json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false,'apple_login'=>!empty($config['apple_login']),'password_login'=>!empty($config['password_login']),'microsoft_login'=>microsoft_login_enabled($config)]); $q=$db->prepare('SELECT display_name,email,is_admin,microsoft_id FROM users WHERE id=?');$q->execute([$userId]);$user=$q->fetch();if(!$user){$_SESSION=[];json(['user'=>null,'logged_in'=>false,'is_admin'=>false,'is_microsoft'=>false,'is_guest'=>false,'apple_login'=>!empty($config['apple_login']),'password_login'=>!empty($config['password_login']),'microsoft_login'=>microsoft_login_enabled($config)]);}$home=$config['home_location']??null;$homeLocation=is_array($home)&&is_numeric($home['latitude']??null)&&is_numeric($home['longitude']??null)&&abs((float)$home['latitude'])<=90&&abs((float)$home['longitude'])<=180?['latitude'=>(float)$home['latitude'],'longitude'=>(float)$home['longitude']]:null;json(['home_location'=>$homeLocation,'family_circle_available'=>$familyAvailable,'travel_automation_available'=>user_is_admin($db,$userId)&&!empty($user['microsoft_id'])&&($_SESSION['auth_method']??'microsoft')==='microsoft'&&!empty($config['travel_automation_settings_file']),'local_archive'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE,'online_archive_url'=>defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE?($config['online_archive_url']??''):null,'user'=>$user,'logged_in'=>true,'is_admin'=>user_is_admin($db,$userId),'can_import'=>user_can_import($db,$userId),'can_approve_trips'=>user_can_approve_trips($db,$userId),'is_microsoft'=>(bool)($user['microsoft_id']??false)&&($_SESSION['auth_method']??'microsoft')==='microsoft','is_guest'=>($_SESSION['auth_method']??'microsoft')==='guest','microsoft_login'=>microsoft_login_enabled($config),'can_send_mail'=>((bool)($user['microsoft_id']??false)&&($_SESSION['auth_method']??'microsoft')==='microsoft')||host_mail_available($config)]); }
 if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   $userId=require_user();
   $firstPhoto='(SELECT DATE(MIN(m.taken_at)) FROM media_items m WHERE m.trip_id=t.id AND m.taken_at IS NOT NULL)';
@@ -26,14 +27,14 @@ if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   if(isset($_GET['person'])&&!$person)json(['error'=>'Diese Reiseseite gibt es nicht.'],404);
   $visibility=trip_visibility_sql($db,$userId).($person?personal_page_filter($person):'');
   if(user_is_admin($db,$userId)){$q=$db->query("SELECT $fields FROM trips t WHERE $visibility ORDER BY $orderBy");}
-  else {$allTrips=($_SESSION['auth_method']??'microsoft')==='microsoft'?1:0;$q=$db->prepare("SELECT $fields FROM trips t JOIN users u ON u.id=? WHERE $visibility AND (($allTrips=1 AND t.user_id=u.id) OR (?=1 AND EXISTS(SELECT 1 FROM all_trips_guest_access a WHERE LOWER(a.email)=LOWER(u.email))) OR EXISTS(SELECT 1 FROM trip_guest_access a WHERE a.trip_id=t.id AND LOWER(a.email)=LOWER(u.email))) ORDER BY $orderBy");$q->execute([$userId,$allTrips]);}
+  else {$allTrips=full_login_method($_SESSION['auth_method']??'microsoft')?1:0;$q=$db->prepare("SELECT $fields FROM trips t JOIN users u ON u.id=? WHERE $visibility AND (($allTrips=1 AND t.user_id=u.id) OR (?=1 AND EXISTS(SELECT 1 FROM all_trips_guest_access a WHERE LOWER(a.email)=LOWER(u.email))) OR EXISTS(SELECT 1 FROM trip_guest_access a WHERE a.trip_id=t.id AND LOWER(a.email)=LOWER(u.email))) ORDER BY $orderBy");$q->execute([$userId,$allTrips]);}
   json(['trips'=>$q->fetchAll()]+($person?['person'=>['slug'=>$person['slug'],'name'=>$person['name']]]:[]));
 }
 if ($action==='map-stops' && $_SERVER['REQUEST_METHOD']==='GET') {
   $tripDateField=trip_manual_dates_supported($db)?'t.manual_starts_on':'NULL';
   $userId=require_user();
-  $allTripsGrant=($_SESSION['auth_method']??'microsoft')==='microsoft'?'EXISTS(SELECT 1 FROM all_trips_guest_access a JOIN users u ON LOWER(a.email)=LOWER(u.email) WHERE u.id='.(int)$userId.') OR ':'';
-  $allTripsGrant.=($_SESSION['auth_method']??'')==='microsoft'?'t.user_id='.(int)$userId.' OR ':'';
+  $allTripsGrant=full_login_method($_SESSION['auth_method']??'microsoft')?'EXISTS(SELECT 1 FROM all_trips_guest_access a JOIN users u ON LOWER(a.email)=LOWER(u.email) WHERE u.id='.(int)$userId.') OR ':'';
+  $allTripsGrant.=full_login_method($_SESSION['auth_method']??'')?'t.user_id='.(int)$userId.' OR ':'';
   $guestFilter=user_is_admin($db,$userId)?'':' AND ('.$allTripsGrant.'EXISTS(SELECT 1 FROM trip_guest_access a JOIN users u ON LOWER(a.email)=LOWER(u.email) WHERE a.trip_id=t.id AND u.id='.(int)$userId.'))';
   $guestFilter.=' AND '.trip_visibility_sql($db,$userId);
   // Personal travel page map (?person=anna): only that person's trips.
@@ -83,6 +84,7 @@ if ($action==='media-remove' && $_SERVER['REQUEST_METHOD']==='POST') {
   require_once __DIR__.'/media-remove.php';
   try{$result=media_remove($db,(string)($input['trip']??''),is_array($input['media']??null)?$input['media']:[]);}
   catch(Throwable $error){$status=in_array($error->getCode(),[404,409,422],true)?$error->getCode():500;json(['error'=>$status===500?'Die Aufnahmen konnten nicht entfernt werden.':$error->getMessage()],$status);}
+  require_once __DIR__.'/media-uploads.php';upload_cleanup($db,upload_settings($config),(string)($input['trip']??'')); // 0.8
   json($result);
 }
 if ($action==='media-move' && $_SERVER['REQUEST_METHOD']==='POST') {
@@ -185,7 +187,7 @@ if ($action==='trip-invite' && $_SERVER['REQUEST_METHOD']==='POST') {
   // Invitations by mail go through the sender's Microsoft account. deliver=link returns the personal link instead,
   // so the owner or an admin can send it via Signal, WhatsApp or another messenger.
   $byLink=($input['deliver']??'')==='link';
-$senderId=require_trip_editor($db,trim((string)($input['trip']??'')));if(!$byLink){$mq=$db->prepare('SELECT microsoft_id FROM users WHERE id=?');$mq->execute([$senderId]);if(!(string)$mq->fetchColumn())json(['error'=>'Einladungen erfordern eine Microsoft-Anmeldung.'],403);}
+$senderId=require_trip_editor($db,trim((string)($input['trip']??'')));if(!$byLink){$mq=$db->prepare('SELECT microsoft_id FROM users WHERE id=?');$mq->execute([$senderId]);if(!(string)$mq->fetchColumn()&&!host_mail_available($config))json(['error'=>'Einladungen erfordern eine Microsoft-Anmeldung.'],403);}
   $tripId=trim((string)($input['trip']??''));$email=strtolower(trim((string)($input['email']??'')));
   if(!$tripId||!filter_var($email,FILTER_VALIDATE_EMAIL))json(['error'=>'Bitte gib eine gültige E-Mail-Adresse ein.'],422);
   $trip=$db->prepare('SELECT title FROM trips WHERE id=?');$trip->execute([$tripId]);$title=(string)$trip->fetchColumn();if($title==='')json(['error'=>'Reise nicht gefunden.'],404);
@@ -207,6 +209,10 @@ if ($action==='preview' && $_SERVER['REQUEST_METHOD']==='GET') {
   $trip=(string)($_GET['trip']??'');$media=(string)($_GET['media']??'');$size=in_array($_GET['size']??'', ['small','medium','large','fullscreen'],true)?$_GET['size']:'medium';
   require_trip_access($db,(int)($_SESSION['user_id']??0),$trip);
   $q=$db->prepare('SELECT m.id,m.onedrive_item_id,m.source_provider,m.source_item_id,m.storage_path,m.local_original_path,m.local_original_root,m.mime_type,m.thumbnail_url,t.user_id FROM media_items m JOIN trips t ON t.id=m.trip_id WHERE m.id=? AND m.trip_id=?');$q->execute([$media,$trip]);$item=$q->fetch();if(!$item){http_response_code(404);exit;}
+  if($item['source_provider']==='upload'){ // 0.8: stored web copy / preview (media-uploads.php)
+    require_once __DIR__.'/media-uploads.php';$uploads=upload_settings($config);if(!$uploads){http_response_code(404);exit;}
+    upload_serve($uploads,['id'=>(string)$item['id'],'trip_id'=>$trip],$size);
+  }
   if($item['source_provider']!=='onedrive')source_preview($item,$config,$db,$size);
   $path=cached_thumbnail_path((string)$item['id'],$size);
   if(is_file($path)){header('Content-Type: image/jpeg');header('Cache-Control: private, max-age=31536000, immutable');readfile($path);exit;}
@@ -458,6 +464,7 @@ if ($action==='trip' && $_SERVER['REQUEST_METHOD']==='DELETE') {
   }
   foreach($cachedIds as $mediaId)remove_cached_thumbnails((string)$mediaId);
   remove_source_files($db,$storedPaths);
+  require_once __DIR__.'/media-uploads.php';upload_cleanup($db,upload_settings($config),$id); // 0.8: stored iPhone photos
   json(['ok'=>true]);
 }
 if ($action==='trip-intro' && $_SERVER['REQUEST_METHOD']==='PATCH') {
@@ -641,6 +648,12 @@ function stream_graph_video(string $url, string $token, string $range): never {
 if ($action==='media-stream' && $_SERVER['REQUEST_METHOD']==='GET') {
   $trip=(string)($_GET['trip']??'');$media=(string)($_GET['media']??'');require_trip_access($db,(int)($_SESSION['user_id']??0),$trip);
   $q=$db->prepare('SELECT m.onedrive_item_id,m.source_provider,m.source_item_id,m.storage_path,m.local_original_path,m.local_original_root,m.mime_type,m.media_type,m.name,t.user_id FROM media_items m JOIN trips t ON t.id=m.trip_id WHERE m.id=? AND m.trip_id=?');$q->execute([$media,$trip]);$item=$q->fetch();if(!$item){http_response_code(404);exit;}
+  if($item['source_provider']==='upload'){ // 0.8: the web copy is the largest image on the server; videos stay on the iPhone
+    if($item['media_type']==='video')json(['error'=>'Dieses Video ist nur in der App auf dem iPhone. Auf der Website gibt es davon das Vorschaubild.'],409);
+    require_once __DIR__.'/media-uploads.php';$uploads=upload_settings($config);if(!$uploads){http_response_code(404);exit;}
+    if(!empty($_GET['original']))header("Content-Disposition: attachment; filename*=UTF-8''".rawurlencode(pathinfo((string)$item['name'],PATHINFO_FILENAME).'.jpg'));
+    upload_serve($uploads,['id'=>$media,'trip_id'=>$trip],'fullscreen');
+  }
   if($item['source_provider']==='local'){
     try{
       if(!empty($item['local_original_path'])){

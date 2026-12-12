@@ -1,19 +1,20 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/account-kind.php';
 require_once __DIR__.'/trip-steps.php';
 require_once __DIR__.'/trip-manual-dates.php';
 // Server pages the app may open signed in through a one-time link (device-sync.php web-link).
 const DEVICE_SYNC_WEB_TARGETS=['automation'=>'api/travel-automation-setup.php'];
 function device_sync_importer_allowed(PDO $db,int $user): bool {
-    $q=$db->prepare("SELECT 1 FROM users WHERE id=? AND microsoft_id IS NOT NULL AND microsoft_id<>'' AND (is_admin=1 OR can_import=1)");
+    $q=$db->prepare("SELECT 1 FROM users WHERE id=? AND ".full_account_sql()." AND (is_admin=1 OR can_import=1)");
     $q->execute([$user]);return (bool)$q->fetchColumn();
 }
 function device_sync_user_allowed(PDO $db,int $user): bool {
-    $q=$db->prepare("SELECT 1 FROM users WHERE id=? AND microsoft_id IS NOT NULL AND microsoft_id<>''");$q->execute([$user]);return (bool)$q->fetchColumn();
+    $q=$db->prepare("SELECT 1 FROM users WHERE id=? AND ".full_account_sql());$q->execute([$user]);return (bool)$q->fetchColumn();
 }
 function require_device_sync_user(PDO $db): int {
     $user=require_user();
-    if(($_SESSION['auth_method']??'')!=='microsoft'||!device_sync_user_allowed($db,$user))json(['error'=>'Microsoft-Anmeldung erforderlich.'],403);
+    if(!full_login_method($_SESSION['auth_method']??'')||!device_sync_user_allowed($db,$user))json(['error'=>'Microsoft-Anmeldung erforderlich.'],403);
     return $user;
 }
 function device_sync_has_column(PDO $db,string $table,string $column): bool {
@@ -31,9 +32,14 @@ function device_sync_schema(PDO $db): void {
 function device_sync_redirect_valid(string $url): bool {
     return $url==='reiseapp://auth'||(preg_match('~^http://localhost:([0-9]{4,5})/$~D',$url,$m)===1&&(int)$m[1]>=1024&&(int)$m[1]<=65535);
 }
+function device_sync_upload_source(array $source): bool { return ($source['provider']??null)===0&&($source['accountId']??'')==='photos'; }
 function device_sync_resolve_folder(PDO $db,array $config,int $owner,array $input): array {
     $source=$input['trip']['source']??[];
-    if(($source['provider']??null)!==1||($source['accountId']??'')!==device_sync_account($db,$owner))throw new RuntimeException('Bitte OneDrive und Website mit demselben Konto verbinden.',403);
+    if(device_sync_upload_source($source))return $input; // 0.8: iPhone photos, no OneDrive folder to resolve
+    // 0.8 (7b): accounts without Microsoft (or servers without a Microsoft app) take no OneDrive trips: say so plainly.
+    $account=device_sync_account($db,$owner);
+    if(($source['provider']??null)===1&&$account==='')throw new RuntimeException('Dein Konto auf dieser Website ist nicht mit Microsoft verbunden. OneDrive-Reisen bleiben deshalb auf dem Gerät. Reisen aus den Fotos des iPhones kann die App auf die Website bringen.',403);
+    if(($source['provider']??null)!==1||($source['accountId']??'')!==$account)throw new RuntimeException('Bitte OneDrive und Website mit demselben Konto verbinden.',403);
     $marker=(string)($source['rootId']??'');
     if(str_starts_with($marker,'reise://')){
         $id=device_sync_uuid((string)($input['trip']['id']??''));if($marker!=='reise://'.$id)throw new RuntimeException('Ungültige Originalzuordnung.',422);
@@ -71,11 +77,12 @@ function device_sync_account(PDO $db,int $owner): string {
     $sql=device_sync_has_column($db,'media_source_connections','account_id')?"SELECT COALESCE(NULLIF(c.account_id,''),u.microsoft_id) FROM users u LEFT JOIN media_source_connections c ON c.user_id=u.id AND c.provider='onedrive' WHERE u.id=?":'SELECT microsoft_id FROM users WHERE id=?';$q=$db->prepare($sql);$q->execute([$owner]);return (string)$q->fetchColumn();
 }
 function device_sync_export(PDO $db,int $owner,string $id,bool $readOnly=false): array {
-    $filter=!$readOnly&&device_sync_has_column($db,'trips','source_provider')?" AND source_provider='onedrive'":'';
+    $filter=!$readOnly&&device_sync_has_column($db,'trips','source_provider')?" AND source_provider IN ('onedrive','upload')":'';
     $q=$db->prepare('SELECT * FROM trips WHERE id=? AND user_id=?'.$filter);$q->execute([$id,$owner]);$t=$q->fetch();if(!$t)throw new RuntimeException('Reise nicht zugänglich.',403);
     $q=$db->prepare('SELECT * FROM trip_stops WHERE trip_id=? ORDER BY position,id');$q->execute([$id]);$stops=$q->fetchAll();
     $q=$db->prepare('SELECT * FROM media_items WHERE trip_id=? ORDER BY id');$q->execute([$id]);$media=$q->fetchAll();
-    if(!$readOnly&&array_filter($media,static fn($m)=>($m['source_provider']??'onedrive')!=='onedrive'))throw new RuntimeException('Gemischte Fotoquellen werden nicht übertragen.',422);
+    $tripProvider=(string)($t['source_provider']??'onedrive'); // 0.8: 'upload' = trip from the iPhone's photos (media-uploads.php)
+    if(!$readOnly&&array_filter($media,static fn($m)=>($m['source_provider']??'onedrive')!==$tripProvider))throw new RuntimeException('Gemischte Fotoquellen werden nicht übertragen.',422);
     $metadata=[];$metadata[$id.'/trip/'.$id]=['participants'=>$t['participants']??'','main_location'=>$t['main_location']??'','main_latitude'=>$t['main_latitude']===null?null:(float)$t['main_latitude'],'main_longitude'=>$t['main_longitude']===null?null:(float)$t['main_longitude']];
     if(!empty($t['manual_starts_on'])){$metadata[$id.'/trip/'.$id]['manual_starts_on']=$t['manual_starts_on'];$metadata[$id.'/trip/'.$id]['manual_ends_on']=$t['manual_ends_on']??null;}
     $stations=[];foreach($stops as $s){$stations[]=['id'=>$s['id'],'name'=>$s['name'],'day'=>empty($s['starts_at'])?null:substr($s['starts_at'],0,10),'summary'=>$s['summary']??''];$metadata[$id.'/station/'.$s['id']]=['latitude'=>$s['latitude']===null?null:(float)$s['latitude'],'longitude'=>$s['longitude']===null?null:(float)$s['longitude'],'location_confirmed'=>true];}
@@ -86,7 +93,7 @@ function device_sync_export(PDO $db,int $owner,string $id,bool $readOnly=false):
     $items=[];foreach($media as $m){if(empty($m['stop_id'])){if($unassigned===null){$h=md5($id.'/unassigned');$unassigned=substr($h,0,8).'-'.substr($h,8,4).'-'.substr($h,12,4).'-'.substr($h,16,4).'-'.substr($h,20);$stations[]=['id'=>$unassigned,'name'=>'Aufnahmen ohne Station','day'=>null,'summary'=>''];}}$items[]=['stationId'=>$m['stop_id']?:$unassigned,'reference'=>['id'=>$m['id'],'name'=>$m['name'],'kind'=>$m['media_type'],'originalReference'=>$m['onedrive_item_id'],'previewPath'=>null,'takenAt'=>empty($m['taken_at'])?null:str_replace(' ','T',$m['taken_at']),'latitude'=>$m['latitude']===null?null:(float)$m['latitude'],'longitude'=>$m['longitude']===null?null:(float)$m['longitude']]];$metadata[$id.'/media/'.$m['id']]=['capture_source'=>$m['capture_source']??null];}
     $revisionTrip=$t;if(empty($t['manual_starts_on'])&&empty($t['manual_ends_on']))unset($revisionTrip['manual_starts_on'],$revisionTrip['manual_ends_on']);
     $time=$db->prepare($db->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'?"SELECT strftime('%s',updated_at) FROM trips WHERE id=?":'SELECT UNIX_TIMESTAMP(updated_at) FROM trips WHERE id=?');$time->execute([$id]);$epoch=$time->fetchColumn();
-    return ['modifiedAt'=>$epoch===false||$epoch===null?null:gmdate('Y-m-d\TH:i:s\Z',(int)$epoch),'trip'=>['id'=>$id,'title'=>$t['title'],'source'=>['provider'=>1,'accountId'=>device_sync_account($db,$owner),'rootId'=>$t['source_folder'],'label'=>$t['title']],'summary'=>$t['intro']??'','createdAt'=>str_replace(' ','T',$t['created_at']),'stations'=>$stations,'media'=>$items],'metadata'=>$metadata,'revision'=>hash('sha256',json_encode((array_filter($metadata,static fn($v)=>isset($v['steps']))?[$revisionTrip,$stops,$media,$days,$routes,array_filter($metadata,static fn($v)=>isset($v['steps']))]:[$revisionTrip,$stops,$media,$days,$routes]),JSON_PRESERVE_ZERO_FRACTION|JSON_THROW_ON_ERROR))];
+    return ['modifiedAt'=>$epoch===false||$epoch===null?null:gmdate('Y-m-d\TH:i:s\Z',(int)$epoch),'trip'=>['id'=>$id,'title'=>$t['title'],'source'=>$tripProvider==='upload'?['provider'=>0,'accountId'=>'photos','rootId'=>$t['source_folder'],'label'=>$t['title']]:['provider'=>1,'accountId'=>device_sync_account($db,$owner),'rootId'=>$t['source_folder'],'label'=>$t['title']],'summary'=>$t['intro']??'','createdAt'=>str_replace(' ','T',$t['created_at']),'stations'=>$stations,'media'=>$items],'metadata'=>$metadata,'revision'=>hash('sha256',json_encode((array_filter($metadata,static fn($v)=>isset($v['steps']))?[$revisionTrip,$stops,$media,$days,$routes,array_filter($metadata,static fn($v)=>isset($v['steps']))]:[$revisionTrip,$stops,$media,$days,$routes]),JSON_PRESERVE_ZERO_FRACTION|JSON_THROW_ON_ERROR))];
 }
 function device_sync_uuid(string $value): string {
     if(!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iD',$value))throw new RuntimeException('Ungültige Reise- oder Stations-ID.',422);return strtolower($value);
@@ -95,7 +102,13 @@ function device_sync_uuid(string $value): string {
 // authoritative; editing them is local until an explicit conflict protocol ships.
 function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false): array {
     $t=$input['trip']??[];$id=device_sync_uuid((string)($t['id']??''));$source=$t['source']??[];
-    if(($source['provider']??null)!==1||($source['accountId']??'')!==device_sync_account($db,$owner))throw new RuntimeException('Nur OneDrive-Reisen aus dem verbundenen Website-Konto können veröffentlicht werden.',403);
+    // 0.8: trips from the iPhone's photos (app source Local/"photos") go to servers with a photo store; the app uploads
+    // web copies and previews afterwards (device-sync.php media-upload). Otherwise only OneDrive trips of the connected account.
+    global $config;require_once __DIR__.'/media-uploads.php';
+    $uploadTrip=device_sync_upload_source($source);
+    if($uploadTrip&&!upload_settings(is_array($config??null)?$config:[]))throw new RuntimeException('Diese Website nimmt keine Reisen aus der iPhone-Mediathek an. Der Betreiber kann dafür den Fotospeicher einschalten.',409);
+    if(!$uploadTrip&&(($source['provider']??null)!==1||($source['accountId']??'')!==device_sync_account($db,$owner)))throw new RuntimeException('Nur OneDrive-Reisen aus dem verbundenen Website-Konto können veröffentlicht werden.',403);
+    $provider=$uploadTrip?'upload':'onedrive';
     $title=trim((string)($t['title']??''));$root=(string)($source['rootId']??'');$stations=$t['stations']??[];$media=$t['media']??[];
     if($title===''||mb_strlen($title)>255||$root===''||strlen($root)>1024||count($stations)>5000||count($media)>5000||(!$media&&!$update))throw new RuntimeException('Ungültige Reise.',422);
     $requestHash=hash('sha256',json_encode([$owner,$update,$input],JSON_THROW_ON_ERROR));
@@ -103,13 +116,17 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
     $q=$db->prepare('SELECT user_id FROM trips WHERE id=? FOR UPDATE');$q->execute([$id]);$existing=$q->fetchColumn();
     if($existing!==false&&(int)$existing!==$owner)throw new RuntimeException('Reise-ID bereits vergeben.',403);
     $q=$db->prepare('SELECT payload FROM device_sync_receipts WHERE request_hash=? AND user_id=? AND trip_id=?');$q->execute([$requestHash,$owner,$id]);$receipt=$q->fetchColumn();if($receipt!==false){$db->commit();return json_decode($receipt,true,512,JSON_THROW_ON_ERROR);}
-    $backupId=null;$oldIds=[];$oldStopPositions=[];
+    $backupId=null;$oldIds=[];$oldStopPositions=[];$switched=false;
     if($update){
         if($existing===false)throw new RuntimeException('Die Webreise ist nicht mehr vorhanden. Bitte als neue Reise veröffentlichen.',409);
         foreach(['trip_stops','media_items','trip_day_summaries','trip_manual_routes'] as $table){$q=$db->prepare('SELECT trip_id FROM '.$table.' WHERE trip_id=? FOR UPDATE');$q->execute([$id]);$q->fetchAll();}
         $before=device_sync_export($db,$owner,$id);
+        // 1.0.3: an uploaded iPhone trip moved to OneDrive in the app ("Auf OneDrive umstellen") takes the OneDrive source;
+        // its stored web copies and previews are removed after the update. The other way round stays refused.
+        $switched=!$uploadTrip&&($before['trip']['source']['provider']??1)===0;
+        if(!$switched&&($before['trip']['source']['provider']??1)!==($uploadTrip?0:1))throw new RuntimeException('Die Webreise hat eine andere Fotoquelle. Es wurde nichts überschrieben.',422);
         if(!hash_equals($before['revision'],(string)($input['revision']??'')))throw new RuntimeException('Die Webreise wurde inzwischen geändert. Es wurde nichts überschrieben. Bitte zuerst die Webversion prüfen.',409);
-        if($before['trip']['source']['rootId']!==$root&&$before['trip']['source']['rootId']!==($input['_verifiedOriginalRootId']??null)&&!device_sync_range_extends((string)$before['trip']['source']['rootId'],(string)$root))throw new RuntimeException('Die feste OneDrive-Quelle darf beim Aktualisieren nicht geändert werden.',422);
+        if(!$switched&&$before['trip']['source']['rootId']!==$root&&$before['trip']['source']['rootId']!==($input['_verifiedOriginalRootId']??null)&&!device_sync_range_extends((string)$before['trip']['source']['rootId'],(string)$root))throw new RuntimeException('Die feste OneDrive-Quelle darf beim Aktualisieren nicht geändert werden.',422);
         $backupId=uuid();$q=$db->prepare('INSERT INTO device_sync_backups(id,trip_id,user_id,revision,device_label,payload) VALUES(?,?,?,?,?,?)');$q->execute([$backupId,$id,$owner,$before['revision'],mb_substr((string)($input['deviceLabel']??'App'),0,100),json_encode($before,JSON_THROW_ON_ERROR)]);
         foreach($before['trip']['media'] as $m)$oldIds[$m['reference']['originalReference']]=$m['reference']['id'];
         // Keep the trip row, its owner, guests and invitations intact.
@@ -117,9 +134,10 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
         $q=$db->prepare('SELECT id,latitude,longitude FROM trip_stops WHERE trip_id=? AND latitude IS NOT NULL AND longitude IS NOT NULL');$q->execute([$id]);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $s)$oldStopPositions[(string)$s['id']]=[(float)$s['latitude'],(float)$s['longitude']];
         foreach(['trip_day_summaries','media_items','trip_manual_routes','trip_stops'] as $table){$q=$db->prepare('DELETE FROM '.$table.' WHERE trip_id=?');$q->execute([$id]);}
         $q=$db->prepare('UPDATE trips SET title=?,intro=?,media_count=?,source_folder=?,updated_at=CURRENT_TIMESTAMP WHERE id=?');$q->execute([$title,(string)($t['summary']??''),count($media),$root,$id]);
+        if($switched&&device_sync_has_column($db,'trips','source_provider')){$q=$db->prepare("UPDATE trips SET source_provider='onedrive' WHERE id=?");$q->execute([$id]);}
     }else{
         if($existing!==false)throw new RuntimeException('Diese Reise ist bereits auf der Website. Bitte Änderungen an Website übertragen wählen.',409);
-        $sql=device_sync_has_column($db,'trips','source_provider')?"INSERT INTO trips(id,user_id,title,intro,source_provider,source_folder,media_count) VALUES(?,?,?,?,'onedrive',?,?)":'INSERT INTO trips(id,user_id,title,intro,source_folder,media_count) VALUES(?,?,?,?,?,?)';$q=$db->prepare($sql);$q->execute([$id,$owner,$title,(string)($t['summary']??''),$root,count($media)]);
+        $sql=device_sync_has_column($db,'trips','source_provider')?"INSERT INTO trips(id,user_id,title,intro,source_provider,source_folder,media_count) VALUES(?,?,?,?,'".$provider."',?,?)":'INSERT INTO trips(id,user_id,title,intro,source_folder,media_count) VALUES(?,?,?,?,?,?)';$q=$db->prepare($sql);$q->execute([$id,$owner,$title,(string)($t['summary']??''),$root,count($media)]);
         if(function_exists('trip_owner_auto_approved')&&device_sync_has_column($db,'trips','publication_status')){$q=$db->prepare('UPDATE trips SET publication_status=? WHERE id=?');$q->execute([trip_owner_auto_approved($db,$owner)?'approved':'pending',$id]);}
     }
     $known=[];$metadata=$input['metadata']??[];
@@ -140,7 +158,7 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
         if(isset($mediaIds[(string)$r['id']])||in_array($mid,$mediaIds,true))throw new RuntimeException('Doppelte Medienreferenz.',422);
         $mediaIds[(string)$r['id']]=$mid;
         $values=[$mid,$id,$sid,$original];$sql='INSERT INTO media_items(id,trip_id,stop_id,onedrive_item_id,';
-        if(device_sync_has_column($db,'media_items','source_provider')){$sql.="source_provider,source_item_id,";$values[]='onedrive';$values[]=$original;}
+        if(device_sync_has_column($db,'media_items','source_provider')){$sql.="source_provider,source_item_id,";$values[]=$provider;$values[]=$original;}
         $values=array_merge($values,[(string)$r['name'],$r['kind'],empty($r['takenAt'])?null:str_replace('T',' ',substr($r['takenAt'],0,19)),$r['latitude']??null,$r['longitude']??null]);$sql.='name,media_type,taken_at,latitude,longitude';
         if(device_sync_has_column($db,'media_items','capture_source')){$sql.=',capture_source';$values[]=$metadata[$id.'/media/'.(string)$r['id']]['capture_source']??null;}
         $sql.=') VALUES('.implode(',',array_fill(0,count($values),'?')).')';$q=$db->prepare($sql);$q->execute($values);
@@ -159,6 +177,7 @@ function device_sync_publish(PDO $db,int $owner,array $input,bool $update=false)
     $q=$db->prepare('INSERT INTO device_sync_receipts(request_hash,trip_id,user_id,payload) VALUES(?,?,?,?)');$q->execute([$requestHash,$id,$owner,json_encode($reply,JSON_THROW_ON_ERROR)]);
     $db->commit();
     $removedIds=array_diff(array_values($oldIds),array_values($mediaIds));
+    if($uploadTrip||$switched)upload_cleanup($db,upload_settings($config),$id);
     foreach($removedIds as $mid)if(preg_match('/^[a-f0-9-]{36}$/iD',$mid))foreach(['small','medium','large','fullscreen'] as $size){$path=__DIR__.'/cache/thumbs/'.$mid.'-'.$size.'.jpg';if(is_file($path))@unlink($path);}
     return $reply;
     }catch(Throwable $error){if($db->inTransaction())$db->rollBack();throw $error;}
@@ -171,7 +190,7 @@ function device_sync_restore(PDO $db,int $owner,array $input): array {
 }
 function device_sync_preview(PDO $db,int $owner,array $input): array {
     $t=$input['trip']??[];$id=device_sync_uuid((string)($t['id']??''));
-    if(($t['source']['provider']??null)!==1||($t['source']['accountId']??'')!==device_sync_account($db,$owner))throw new RuntimeException('Nur OneDrive-Reisen aus dem verbundenen Konto sind möglich.',403);
+    if(!device_sync_upload_source($t['source']??[])&&(($t['source']['provider']??null)!==1||($t['source']['accountId']??'')!==device_sync_account($db,$owner)))throw new RuntimeException('Nur OneDrive-Reisen aus dem verbundenen Konto sind möglich.',403);
     $q=$db->prepare('SELECT user_id FROM trips WHERE id=?');$q->execute([$id]);$existing=$q->fetchColumn();
     if($existing===false)return ['exists'=>false,'revision'=>'','changes'=>['Neue Reise: '.(string)($t['title']??''),count($t['stations']??[]).' Stationen und '.count($t['media']??[]).' Medien werden veröffentlicht.']];
     if((int)$existing!==$owner)throw new RuntimeException('Reise nicht zugänglich.',403);

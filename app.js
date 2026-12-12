@@ -257,7 +257,6 @@ function addCoastalLabels(map, L) {
 function stopTimeLabel(stop){if(!stop.starts_at)return '';let date=new Date(stop.starts_at.replace(' ','T'));if(Number.isNaN(date.getTime()))return '';return new Intl.DateTimeFormat(globalThis.ReiseI18n?.language==='en'?'en-GB':'de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(date).replace('.', '')+(globalThis.ReiseI18n?.language==='en'?'':' Uhr')}
 function stopDay(value){return String(value||'').match(/\d{4}-\d{2}-\d{2}/)?.[0]||''}
 
-function place(tripId,id){let t=trips().find(x=>x.id===tripId)||baseTrip,s=t.stops,i=s.findIndex(x=>x[0]===id);if(i<0)return trip(tripId);let spot=s[i],k=`atlas-summary-${tripId}-${id}`,summary=localStorage.getItem(k)||spot[4];app.replaceChildren(document.querySelector('#detailTemplate').content.cloneNode(true));detailPage.innerHTML=`<button class="back" id="back">← ZURÜCK ZUR KARTE</button><div class="place-header"><div><p class="eyebrow">STATION ${String(i+1).padStart(2,'0')} · REISEDOKU</p><h1>${spot[1]}</h1></div><div class="place-date">${spot[2].toUpperCase()}</div></div><div class="story-grid"><article class="story"><p>${summary}</p><button class="edit-link" id="edit">Text bearbeiten</button></article><div class="gallery">${spot[5].map((x,n)=>`<div class="media ${n===0?'large':''}" data-kind="${n===1?'VIDEO':'FOTO'}"><img src="${image(x)}" alt="Reiseaufnahme aus ${spot[1]}"></div>`).join('')}</div></div><nav class="pager"><button id="prev">${i?'← '+s[i-1][1]:'—'}</button><button class="map-link" id="mapLink">⌖ KARTE</button><button id="next">${i<s.length-1?s[i+1][1]+' →':'—'}</button></nav>`;back.onclick=mapLink.onclick=()=>go('#trip/'+tripId);prev.onclick=()=>i&&go(`#trip/${tripId}/place/${s[i-1][0]}`);next.onclick=()=>i<s.length-1&&go(`#trip/${tripId}/place/${s[i+1][0]}`);edit.onclick=()=>{let v=prompt(`Zusammenfassung für ${spot[1]}`,summary);if(v?.trim()){localStorage.setItem(k,v.trim());place(tripId,id)}}}
 
 const loginDialog=document.querySelector('#loginDialog'),loginForm=document.querySelector('#loginForm'),loginNote=document.querySelector('#loginNote'),registerName=document.querySelector('#registerName');
 document.addEventListener('click',event=>{if(!event.target.closest('#loginButton'))return;event.preventDefault();loginDialog.showModal()});
@@ -724,7 +723,7 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
           });
         } catch (error) { if (version === guestRequestVersion) guestList.textContent = error.message || 'Gäste konnten nicht geladen werden.'; }
       };
-      if (!access.isMicrosoft) { inviteEmail.disabled = true; sendInvite.disabled = true; sendInvite.title = 'Für den Versand bitte zuerst mit dem Microsoft-365-Administratorkonto anmelden.'; }
+      if (!access.canSendMail) { inviteEmail.disabled = true; sendInvite.disabled = true; sendInvite.title = access.microsoftLogin ? 'Für den Versand bitte zuerst mit dem Microsoft-Konto anmelden.' : 'Dieser Server kann keine E-Mails versenden (mail_from fehlt).'; }
       sendInvite.onclick = async () => {
         const email = inviteEmail.value.trim(); if (!email) { inviteEmail.focus(); return; }
         sendInvite.disabled = true;
@@ -774,6 +773,8 @@ function mountWebTripAdministration(card, trip, directAdmin = false) {
       }
       const sync = document.createElement('button'); sync.className = 'edit-link'; sync.textContent = 'OneDrive-Bilder abgleichen';
       sync.disabled = trip.source_provider !== 'onedrive';
+      // 7b: trips from the iPhone app get new photos from the app; servers without Microsoft have no OneDrive.
+      if (trip.source_provider === 'upload' || !access.microsoftLogin) sync.style.setProperty('display', 'none', 'important');
       sync.title = 'Mit dem verbundenen OneDrive-Konto abgleichen';
       sync.onclick = async () => {
         if (!await ReiseConfirm(`„${trip.title}“ mit dem OneDrive-Ordner abgleichen? Neue Fotos und Videos werden ergänzt. Gelöschte Medien werden auch aus den Stationen und dem Bilder-Cache entfernt.`)) return;
@@ -924,7 +925,10 @@ function administration() {
   if (!access.isLocal) grid.before(renderWebInstallCard());
   groupWebSettings(page);
   if (window.ReiseWebUI) { app.append(page); return; }
-  if (access.isAdmin || access.canImport) page.querySelector('.library-head').append(importButton);
+  // 7b: without a Microsoft sign-in there is no OneDrive import here: trips come from the iPhone app (album or recording,
+  // "Auf die Website bringen"). With a Microsoft app on the server the person can sign in with Microsoft for the import.
+  if ((access.isAdmin || access.canImport) && (access.isLocal || access.isMicrosoft || window.ReiseNativeUI)) page.querySelector('.library-head').append(importButton);
+  else if (access.isAdmin || access.canImport) page.querySelector('.library-head').append(appOnlyImportHint());
   apiFetch('./api/api.php?action=trips', { credentials: 'same-origin', cache: 'no-store' }).then(async response => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Die Reisen konnten nicht geladen werden.');
@@ -998,7 +1002,7 @@ async function initializeAuthenticatedArchive() {
   try {
     const sessionResponse = await apiFetch('./api/api.php?action=session', { credentials: 'same-origin', cache: 'no-store' });
     const session = sessionResponse.ok ? await sessionResponse.json() : null;
-    access = { loggedIn: !!session?.logged_in, isAdmin: !!session?.is_admin, canImport: !!session?.can_import, canApprove: !!session?.can_approve_trips, isMicrosoft: !!session?.is_microsoft, isLocal: !!session?.local_archive,isGuest:!!session?.is_guest, user:session?.user||null,canConfigureAutomation:!!session?.travel_automation_available, homeLocation:session?.home_location||null };
+    access = { loggedIn: !!session?.logged_in, isAdmin: !!session?.is_admin, canImport: !!session?.can_import, canApprove: !!session?.can_approve_trips, isMicrosoft: !!session?.is_microsoft, isLocal: !!session?.local_archive,isGuest:!!session?.is_guest, user:session?.user||null,canConfigureAutomation:!!session?.travel_automation_available, homeLocation:session?.home_location||null, microsoftLogin:session?.microsoft_login!==false, canSendMail:session?.can_send_mail??!!session?.is_microsoft };
     if (!access.loggedIn) { rememberSharedTrip(); location.assign(localStorage.getItem('atlas-last-auth-method') === 'guest' ? './gastzugang.html' : './login.html'); return; }
     localStorage.setItem('atlas-last-auth-method', session.is_guest ? 'guest' : 'microsoft');
     if (adminMenu) adminMenu.hidden = !access.isAdmin;
@@ -1798,21 +1802,10 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   let pendingDayDate = currentStop ? stopDay(currentStop.starts_at) : '';
   let pendingStationDate = currentStop;
   const dayStepLabels = new Map();
-  const removeMap = () => { mapOverlay?.stationMap?.remove(); mapOverlay?.stationMapNote?.remove(); mapOverlay?.remove(); mapOverlay = null; dialog.classList.remove('has-slide-map', 'has-day-map'); };
+  const removeMap = () => { mapOverlay?.stationMap?.remove(); mapOverlay?.stationMapNote?.remove(); mapOverlay?.remove(); mapOverlay = null; };
   const removeOverlay = () => { removeMap(); overlay?.remove(); overlay = null; };
-  const refreshMap = async () => {
-    removeMap(); dialog.classList.toggle('media-map-enabled', showMap);
-    const stop = phase === 'day' ? dayFirstStop : currentStop;
-    if (!showMap || !stop || phase === 'end') return;
-    const host = document.createElement('div');
-    host.className = 'day-stations-map ' + (phase === 'day' ? 'media-slide-day-map' + (dayHasText ? '' : ' media-slide-day-map-full') : 'media-station-intro-map');
-    host.setAttribute('aria-label', 'Tageskarte mit Stationsmarker'); mapOverlay = host; dialog.append(host);
-    await renderSlideshowStationMap(host, allStops.length ? allStops : [stop], stop, tripId, phase === 'day');
-    // The station map sits on the bottom bar (portrait) or at the left edge (landscape); the photo moves aside.
-    if (islandViewer && mapOverlay === host && host.classList.contains('media-station-intro-map')) dialog.classList.add('has-slide-map');
-    if (islandViewer && mapOverlay === host && host.classList.contains('media-slide-day-map') && !host.classList.contains('media-slide-day-map-full')) dialog.classList.add('has-day-map');
-  };
-  // Island slideshows (app, website): the map comes as a glass window with the map button (0.4.2), never fixed.
+  // 0.7.1: slideshows show the day map only as a glass window (mapGlass); the fixed map of older versions is gone.
+  const refreshMap = async () => { removeMap(); };
   if (islandViewer) showMap = false;
   const stopCurrentMedia = () => {
 
@@ -1840,43 +1833,42 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   const glassStack = document.createElement('div'); glassStack.className = 'media-glass-stack';
   const pullText = document.createElement('button'); pullText.type = 'button'; pullText.className = 'media-glass-pull'; pullText.setAttribute('aria-label', 'Text zur Station einblenden'); pullText.title = 'Text zur Station einblenden'; pullText.hidden = true;
   const updatePull = () => { pullText.hidden = !(textGlass && textGlass.state === 'hidden' && textGlass.inner.childElementCount && phase !== 'end'); };
-  const glassWindow = (label, halfPx, fullPx, { dragOnly = '', onRelease, noHalf = false } = {}) => {
+  // fromBottom (0.7.1, day map): anchored at the bottom right corner, so it opens upwards and is pushed away downwards.
+  // 0.7.1: a window is full or gone (the half step of older versions is gone); halfPx is the height it slides and fades in from.
+  const glassWindow = (label, halfPx, fullPx, { dragOnly = '', onRelease, fromBottom = false } = {}) => {
     const el = document.createElement('section'); el.className = 'media-glass'; el.setAttribute('aria-label', label);
     const inner = document.createElement('div'); inner.className = 'media-glass-inner';
     const grip = document.createElement('div'); grip.className = 'media-glass-grip'; grip.setAttribute('aria-hidden', 'true');
-    el.append(inner, grip);
+    el.append(inner, grip); el.style.setProperty('--glass-half', String(halfPx)); const dir = fromBottom ? -1 : 1;
     const w = { el, inner, state: 'hidden', timer: null, total: 0 };
     const full = () => Math.max(halfPx, typeof fullPx === 'function' ? fullPx(w) : fullPx);
     w.apply = (reveal, animate) => {
       el.classList.toggle('media-glass-animate', !!animate);
+      // 0.7.1: only the revealed height goes to CSS (--glass-reveal, --glass-half); slideshow-glass rules in
+      // control-islands.css turn it into height, slide and fade. The text window also sizes the shade behind it.
       const r = Math.max(0, Math.min(full(), reveal));
-      if (r >= halfPx) { el.style.height = r + 'px'; el.style.transform = ''; el.style.opacity = ''; el.style.marginBottom = ''; }
-      else { el.style.height = halfPx + 'px'; el.style.transform = `translateY(${r - halfPx - 24}px)`; el.style.opacity = String(r / halfPx); el.style.marginBottom = (r - halfPx - 10) + 'px'; }
+      el.style.setProperty('--glass-reveal', String(Math.round(r)));
+      if (el === textGlass?.el) dialog.style.setProperty('--glass-text-reveal', String(Math.round(r)));
       el.inert = r < 4; el.classList.toggle('media-glass-gone', r < 4);
     };
-    w.reveal = () => w.state === 'full' ? full() : w.state === 'half' ? halfPx : 0;
+    w.reveal = () => w.state === 'full' ? full() : 0;
     w.set = (state, animate = true) => { w.state = state; el.dataset.state = state; w.apply(w.reveal(), animate); updatePull(); };
     w.open = ms => { clearTimeout(w.timer); w.total = ms; w.timer = ms ? setTimeout(() => w.close(true), ms) : null; w.set('full'); };
     w.close = timed => { clearTimeout(w.timer); w.timer = null; w.set('hidden'); onRelease?.('hidden', timed); };
-    w.half = () => { clearTimeout(w.timer); w.timer = null; w.set('half'); onRelease?.('half', false); };
     let start = null;
     el.addEventListener('pointerdown', event => {
       if (dragOnly && !event.target.closest(dragOnly)) return;
       start = { y: event.clientY, reveal: w.reveal(), t: performance.now(), moved: false };
       try { el.setPointerCapture(event.pointerId); } catch {}
     });
-    el.addEventListener('pointermove', event => { if (!start) return; const dy = event.clientY - start.y; if (Math.abs(dy) > 4) start.moved = true; if (start.moved) w.apply(start.reveal + dy, false); });
+    el.addEventListener('pointermove', event => { if (!start) return; const dy = dir * (event.clientY - start.y); if (Math.abs(dy) > 4) start.moved = true; if (start.moved) w.apply(start.reveal + dy, false); });
     const end = event => {
       if (!start) return;
-      const dy = event.clientY - start.y, speed = dy / Math.max(1, performance.now() - start.t), reveal = start.reveal + dy, moved = start.moved; start = null;
+      const dy = dir * (event.clientY - start.y), speed = dy / Math.max(1, performance.now() - start.t), moved = start.moved; start = null;
       if (!moved) { w.apply(w.reveal(), true); return; }
       suppressTapUntil = Date.now() + 400;
-      let target = reveal > (halfPx + full()) / 2 ? 'full' : reveal > halfPx / 2 ? 'half' : 'hidden';
-      if (speed < -.8) target = w.state === 'full' && reveal > halfPx ? 'half' : 'hidden';
-      if (speed > .8) target = 'full';
-      // Day map: pushed up it goes away completely (no half step); pulled down it opens fully.
-      if (noHalf && target === 'half') target = dy < 0 ? 'hidden' : 'full';
-      if (target === 'hidden') w.close(false); else if (target === 'half') w.half(); else if (w.state !== 'full') w.open(w.total || 10000); else w.set('full');
+      // Pushed away 40 px (or flicked) it goes; otherwise it springs back or opens fully.
+      if (dy < -40 || speed < -.8) w.close(false); else if (w.state !== 'full') w.open(w.total || 10000); else w.set('full');
     };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     w.set('hidden', false);
@@ -1984,18 +1976,10 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   control('+', () => { zoom = Math.min(4, zoom + .5); applyZoom(); }).setAttribute('aria-label', 'Hineinzoomen');
   dialog.append(toolbar);
   const mapToggle = control('🗺', () => {
-    if (islandViewer && mapGlass) {
-      if (mapGlass.state === 'hidden') { mapWanted = true; renderGlassMap(); mapGlass.open(10000); mapToggle.setAttribute('aria-pressed', 'true'); }
-      else { mapWanted = false; mapGlass.close(false); }
-      setControlsVisible(true); return;
-    }
-    showMap = !showMap; mapToggle.setAttribute('aria-pressed', String(showMap)); mapToggle.setAttribute('aria-label', showMap ? 'Karte ausblenden' : 'Karte einblenden');
-    if(islandViewer&&globalThis.ReiseIcons)ReiseIcons.apply(mapToggle,'map',showMap?'Karte ausblenden':'Karte einblenden');
-    dialog.classList.toggle('media-map-enabled', showMap);
-    if (!showMap) removeMap();
-    if (!showMap && phase === 'day' && !dayHasText && !switchingPage) { removeMap(); advance(); }
-    else if (!switchingPage) refreshMap();
-    setControlsVisible(true); keepControlsVisible();
+    if (!mapGlass) return;
+    if (mapGlass.state === 'hidden') { mapWanted = true; renderGlassMap(); mapGlass.open(10000); mapToggle.setAttribute('aria-pressed', 'true'); }
+    else { mapWanted = false; mapGlass.close(false); }
+    setControlsVisible(true);
   });
   mapToggle.className = 'media-map-toggle'; mapToggle.setAttribute('aria-pressed', String(showMap)); mapToggle.setAttribute('aria-label', showMap ? 'Karte ausblenden' : 'Karte einblenden');
   mapToggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z"/><path d="M9 3v16M15 5v16"/></svg>';
@@ -2046,7 +2030,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
       shareButton.onclick=()=>{playing=false;updatePlayback();keepControlsVisible();shareTrip(String(shareTripId)).catch(error=>ReiseNotify.error(error.message));};
       playback.append(shareButton);
     }
-    // Map button in the bottom bar ("Tageskarte", a toggle): the day map slides in as a glass window from the top.
+    // Map button in the bottom bar ("Tageskarte", a toggle): the day map slides up in the bottom right corner.
     mapToggle.setAttribute('aria-pressed','false');if(globalThis.ReiseIcons)ReiseIcons.apply(mapToggle,'map','Tageskarte');else mapToggle.setAttribute('aria-label','Tageskarte');
     playback.append(mapToggle);
     // 0.4.3: the slideshow is left with the close button (×) at the top right, always visible like in Photos;
@@ -2083,17 +2067,20 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     const stop = currentStop; if (!stop || !textGlass) return;
     const info = byHand ? textGlass.dayInfo : pendingDayInfo; pendingDayInfo = null; textGlass.dayInfo = info;
     const eyebrow = document.createElement('p'); eyebrow.className = 'media-glass-eyebrow'; eyebrow.textContent = stationDateText(stop);
-    const title = document.createElement('h2'); title.textContent = stationLabel(stop);
+    // 0.7.0: the name as heading, the station number small below it (before: "Station 3 · Name" in one heading).
+    const title = document.createElement('h2'); title.textContent = stop.name || 'Station';
     textGlass.inner.replaceChildren(eyebrow, title);
+    if (stop.stationNumber) title.after(Object.assign(document.createElement('p'), { className: 'media-glass-number', textContent: `Station ${stop.stationNumber}` }));
     const texts = [info?.text, stationText].map(value => String(value || '').trim()).filter(Boolean);
     for (const value of texts) textGlass.inner.append(Object.assign(document.createElement('p'), { className: 'media-glass-text', textContent: value }));
     const metrics = (info?.metrics || []).filter(Boolean);
     if (metrics.length) { const row = document.createElement('div'); row.className = 'media-glass-metrics'; for (const value of metrics) row.append(Object.assign(document.createElement('span'), { textContent: value })); textGlass.inner.append(row); }
     if (info?.weather) textGlass.inner.append(info.weather.cloneNode(true));
-    // Only an own text (day or station) makes the slideshow wait for reading; otherwise the window just passes by.
-    const shownFor = texts.length ? 10000 : info ? 6000 : 3000;
+    // 0.7.1: the text lies over the photos like a subtitle and the slideshow keeps running; it stays as long as
+    // reading takes (about 15 characters per second, 8 to 30 s) - a tap or a swipe up lets it go earlier.
+    const chars = texts.join(' ').length;
+    const shownFor = texts.length ? Math.min(30000, Math.max(8000, 4000 + chars * 65)) : info ? 6000 : 3000;
     textGlass.open(shownFor);
-    if (!byHand && texts.length) phase = 'station';
     // A new day brings its day map with the routes along (same time as the text); otherwise an open map follows the station.
     if (mapGlass && info && !byHand && mapWanted) { renderGlassMap(); mapGlass.open(shownFor); mapToggle.setAttribute('aria-pressed', 'true'); }
     else if (mapGlass && mapGlass.state !== 'hidden') renderGlassMap();
@@ -2112,12 +2099,16 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
   };
   if (islandViewer) {
     textGlass = glassWindow('Text zur Station', 76, w => w.inner.scrollHeight + 2, { onRelease: () => { if (phase === 'station') { phase = 'media'; updatePlayback(); } } });
-    mapGlass = glassWindow('Tageskarte', 136, 320, { dragOnly: '.media-glass-title,.media-glass-grip', noHalf: true, onRelease: (state, timed) => {
+    mapGlass = glassWindow('Tageskarte', 136, 320, { dragOnly: '.media-glass-title,.media-glass-grip', fromBottom: true, onRelease: (state, timed) => {
       mapToggle.setAttribute('aria-pressed', String(state !== 'hidden'));
       if (state === 'hidden' && !timed) mapWanted = false; // pushed away: not again in this slideshow
       if (state === 'hidden') setTimeout(() => { if (mapGlass.state === 'hidden') removeGlassMap(); }, 450);
     } });
-    glassStack.append(textGlass.el, mapGlass.el); dialog.append(glassStack, pullText);
+    // 0.7.1: soft shade from the top edge behind the text (no box); it grows and fades with the text window.
+    const glassShade = document.createElement('div'); glassShade.className = 'media-glass-shade'; glassShade.setAttribute('aria-hidden', 'true');
+    // 0.7.1: the day map stays in one place, the bottom right corner (it used to hang below the text and moved with it).
+    mapGlass.el.classList.add('media-glass-corner');
+    glassStack.append(textGlass.el); dialog.append(glassShade, glassStack, mapGlass.el, pullText);
     pullText.onclick = () => openStationText(true);
     let pullStart = null;
     pullText.addEventListener('pointerdown', event => { pullStart = event.clientY; try { pullText.setPointerCapture(event.pointerId); } catch {} });
@@ -2204,13 +2195,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     caption.textContent = (data.name || (data.type === 'video' ? 'Reisevideo' : 'Reiseaufnahme')) + ' · ' + (index + 1) + '/' + items.length;
     figure.append(caption); dialog.append(figure);
     if (data.type === 'video' || currentMedia.complete && currentMedia.naturalWidth) revealDayDate();
-    if (islandViewer) { if ((index === 0 || stationIntro) && currentStop) openStationText(); }
-    else if ((index === 0 || stationIntro) && currentStop && (stationText.trim() || showMap)) {
-      const panel = textOverlay(stationText || '', `media-station-intro${stationText.trim() ? '' : ' media-station-map-only'}`);
-      const title = document.createElement('h2'); title.textContent = stationLabel(currentStop); panel.append(title);
-
-    } else if ((index === 0 || stationIntro) && stationText.trim()) textOverlay(stationText);
-    if (overlay) { phase = 'station'; storyDuration = stationText.trim() ? 10000 : 5000; }
+    if ((index === 0 || stationIntro) && currentStop) openStationText();
     refreshMap();
     holdUntil = 0;
     applyZoom(); updatePlayback(); videoStripUpdate();
@@ -2277,73 +2262,17 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     dayStepLabels.set(day,journeyStepLabel(summary));
     // 0.4.2 (island): no separate day page; the day text, distance, steps and weather join the first station's
     // text window and the photos start right away.
-    if (islandViewer) {
-      let weatherValues = null;
-      if (weather.available) {
-        weatherValues = document.createElement('div'); weatherValues.className = 'day-weather-values';
-        const number = value => new Intl.NumberFormat(globalThis.ReiseI18n?.language==='en'?'en-GB':'de-DE',{maximumFractionDigits:0}).format(value);
-        for (const [kind, value, label] of [['temperature', weather.temperature_min != null && weather.temperature_max != null ? number(weather.temperature_min) + '–' + number(weather.temperature_max) + ' °C' : '–', 'Temperatur'], ['elevation', weather.elevation != null ? number(weather.elevation) + ' m' : '–', 'Meereshöhe']]) {
-          const entry = document.createElement('div'), text = document.createElement('strong'); text.textContent = value; entry.title = label; entry.append(dayWeatherIcon(kind), text); weatherValues.append(entry);
-        }
-        const icon = dayWeatherIcon(weather.weather_code); icon.setAttribute('aria-label', dayWeatherSymbol(weather.weather_code)[1]); weatherValues.append(icon);
-      }
-      pendingDayInfo = { text: String(summary.summary || ''), metrics: [journeyDayDistance(allStops, day), journeyStepLabel(summary)], weather: weatherValues };
-      removeOverlay(); switchingPage = false; enterStation(stop, media, entryIndex, true); return;
-    }
-    const hasDayText = Boolean(String(summary.summary || '').trim()); dayHasText = hasDayText;
-    storyDuration = hasDayText ? 10000 : 3000;
-    if(hasDayText)pendingDayDate = '';
-    removeOverlay();
-    if (!hasDayText && !showMap) { switchingPage = false; enterStation(stop, media, entryIndex, true); return; }
-    // Keep the day introduction connected to its first station's photos.
-    // Prefer a photo; video-only stations use a silent looping background.
-    const dayPhoto = media.find(item => item.media_type === 'photo');
-    if (dayPhoto) {
-      const backdrop = document.createElement('figure'); backdrop.className = 'media-day-backdrop';
-      backdrop.setAttribute('aria-hidden', 'true');
-      const image = document.createElement('img'); image.alt = ''; image.draggable = false;
-      image.onerror = () => backdrop.remove();
-      image.src = './api/api.php?action=preview&trip=' + encodeURIComponent(tripId) + '&media=' + encodeURIComponent(dayPhoto.id) + '&size=large';
-      backdrop.append(image); dialog.append(backdrop);
-    } else {
-      const dayVideo = media.find(item => item.media_type === 'video');
-      if (dayVideo) {
-        const backdrop = document.createElement('figure'); backdrop.className = 'media-day-backdrop';backdrop.setAttribute('aria-hidden','true');
-        const data = {tripId,stopId:stop.id,mediaId:dayVideo.id,type:'video',name:dayVideo.name};
-        const video = stationMediaCache.video(data);video.controls=false;video.muted=true;video.loop=true;video.playsInline=true;
-        video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
-        video.onended=video.onplay=video.onpause=null;
-        video.poster='./api/api.php?action=preview&trip='+encodeURIComponent(tripId)+'&media='+encodeURIComponent(dayVideo.id);
-        currentMedia=video;backdrop.append(video);dialog.append(backdrop);
-        const source=stationMediaCache.source(data);
-        if(nativeViewer&&globalThis.ReiseNativeVideo){
-          video.dataset.preparing='true';video.removeAttribute('src');
-          ReiseNativeVideo.attach(video,data).then(handled=>{if(currentMedia!==video||!dialog.open)return;video.dataset.preparing='false';if(!handled){video.src=source;video.load();}updatePlayback();}).catch(()=>{if(currentMedia===video){stopCurrentMedia();currentMedia=null;backdrop.remove();}});
-        }else video.src=source;
-      }
-    }
-    let panel;
-    if (hasDayText) {
-      const date = new Intl.DateTimeFormat(globalThis.ReiseI18n?.language==='en'?'en-GB':'de-DE', {weekday:'long',day:'2-digit',month:'long',year:'numeric'}).format(new Date(day + 'T12:00:00'));
-      panel = textOverlay(date + '\n\n' + summary.summary, 'media-slide-day');
-      const distance = journeyDayDistance(allStops, day);
-      if(distance)panel.append(Object.assign(document.createElement('p'),{className:'journey-day-metrics',textContent:distance}));
-      const steps=journeyStepLabel(summary);if(steps)panel.append(Object.assign(document.createElement('p'),{className:'journey-day-metrics',textContent:steps}));
-    }
-    await refreshMap();
-    if (!dialog.open) return;
-    if (!hasDayText && !showMap) { switchingPage = false; enterStation(stop, media, entryIndex, true); return; }
-    if (panel && weather.available) {
-      const values = document.createElement('div'); values.className = 'day-weather-values';
+    let weatherValues = null;
+    if (weather.available) {
+      weatherValues = document.createElement('div'); weatherValues.className = 'day-weather-values';
       const number = value => new Intl.NumberFormat(globalThis.ReiseI18n?.language==='en'?'en-GB':'de-DE',{maximumFractionDigits:0}).format(value);
       for (const [kind, value, label] of [['temperature', weather.temperature_min != null && weather.temperature_max != null ? number(weather.temperature_min) + '–' + number(weather.temperature_max) + ' °C' : '–', 'Temperatur'], ['elevation', weather.elevation != null ? number(weather.elevation) + ' m' : '–', 'Meereshöhe']]) {
-        const entry = document.createElement('div'), text = document.createElement('strong'); text.textContent = value; entry.title = label; entry.append(dayWeatherIcon(kind), text); values.append(entry);
+        const entry = document.createElement('div'), text = document.createElement('strong'); text.textContent = value; entry.title = label; entry.append(dayWeatherIcon(kind), text); weatherValues.append(entry);
       }
-      const icon = dayWeatherIcon(weather.weather_code); icon.setAttribute('aria-label', dayWeatherSymbol(weather.weather_code)[1]); values.append(icon); panel.append(values);
+      const icon = dayWeatherIcon(weather.weather_code); icon.setAttribute('aria-label', dayWeatherSymbol(weather.weather_code)[1]); weatherValues.append(icon);
     }
-    previous.disabled = !(islandViewer&&allStops.findIndex(entry=>String(entry.id)===String(stop.id))>0);previous.hidden=!islandViewer&&previous.disabled;next.hidden = false; next.disabled = false; next.textContent = '›';
-    next.textContent = '›'; next.classList.toggle('next-page', true);
-    next.setAttribute('aria-label', 'Erste Station nach der Tagesübersicht öffnen');
+    pendingDayInfo = { text: String(summary.summary || ''), metrics: [journeyDayDistance(allStops, day), journeyStepLabel(summary)], weather: weatherValues };
+    removeOverlay(); switchingPage = false; enterStation(stop, media, entryIndex, true); return;
     } finally {
       switchingPage = false; dialog.removeAttribute('aria-busy');
       if (dialog.open) updatePlayback();
@@ -2451,7 +2380,7 @@ function openMediaLightbox(items, initialIndex, { nextStationIds = [], nextDay =
     if (!dialog.open || event.target instanceof HTMLMediaElement || event.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
     if (event.key === 'ArrowLeft' && (islandViewer || !previous.disabled)) { event.preventDefault(); previous.onclick(); }
     if (event.key === 'ArrowRight' && (islandViewer || !next.disabled)) { event.preventDefault(); advance(); }
-    if (event.code === 'Space' && (event.target === dialog || (islandViewer&&event.target===document.body))) { event.preventDefault(); playing = !playing; updatePlayback(); }
+    if (event.code === 'Space' && (event.target === dialog || (islandViewer&&event.target===document.body))) { event.preventDefault(); playing = !playing; updatePlayback(); if (islandViewer) keepControlsVisible(); }
   };
   const keyboardTarget=islandViewer?document:dialog;keyboardTarget.addEventListener('keydown',handleViewerKey);
   const foreground = () => { if (document.hidden) { playing = false; updatePlayback(); setControlsVisible(true); } };
@@ -2525,7 +2454,7 @@ function renderHelp() {
       ${viewerView ? viewerCards : `
       <section class="help-card"><span>03 / VERWALTUNG</span><h2>Reisen bearbeiten</h2><p>Öffne eine Reise und wähle „Bearbeiten“; ein zweiter Klick beendet die Bearbeitung. In der Reiseübersicht öffnet „Ganze Reise bearbeiten“ Titel, Beschreibung und Teilnehmer, Gäste und Einladungen, den Foto- und Videoabgleich und „Reise löschen“. Bei Reisen ohne GPS setzt du dort einen Hauptort, bei Reisen ohne Aufnahmedatum ein Reisedatum. Verwaltungsbereiche sind nur für Admins sichtbar. In den Stationsansichten korrigierst du Stationsnamen, Texte und Positionen („Position auf Karte setzen“). Stationen ohne Reisetag tragen ein ? und liegen auf der Reisekarte; unter „Station verwalten“ ordnest du ihnen mit „Datum zuordnen“ einen Tag zu. Originaldateien und Aufnahmezeiten bleiben unverändert.</p></section>
       <section class="help-card"><span>04 / FREIGABEN</span><h2>Zugriff vergeben und entziehen</h2><p>Im Bereich „Zugriff auf alle Reisen“ verwaltest du dauerhafte Archivfreigaben. Für eine einzelne Reise trägst du die E-Mail-Adresse bei „Gast einladen“ ein. Der Gast erhält einen Einmallink. Mit × neben der Adresse entziehst du die Reisefreigabe; eine zusätzliche Archivfreigabe entfernst du separat.</p></section>
-      <section class="help-card"><span>05 / MICROSOFT</span><h2>Import und Einladungen</h2><p>Für den OneDrive-Import und den Versand von Einladungen musst du mit dem Microsoft-Administratorkonto angemeldet sein. Gäste benötigen kein Microsoft-Konto.</p><p>Ein Ordner wird genau eine Reise, Unterordner zählen mit; liegen mehrere Reisen in einem Ordner, wähle für jede einen eigenen. Die Reise-Automatik teilt auch ein ganzes Fotoarchiv in Reisen auf (Einstellungen › Reise-Automatik). Neue Reisen entstehen in der iPhone-App mit „Reise starten“ von selbst.</p></section>
+      <section class="help-card"><span>05 / MICROSOFT</span><h2>Import und Einladungen</h2><p>Für den OneDrive-Import musst du mit Microsoft angemeldet sein. Mit E-Mail und Passwort kommen neue Reisen aus der iPhone-App; Einladungen verschickt dann der Server selbst. Gäste benötigen kein Microsoft-Konto.</p><p>Ein Ordner wird genau eine Reise, Unterordner zählen mit; liegen mehrere Reisen in einem Ordner, wähle für jede einen eigenen. Die Reise-Automatik teilt auch ein ganzes Fotoarchiv in Reisen auf (Einstellungen › Reise-Automatik). Neue Reisen entstehen in der iPhone-App mit „Reise starten“ von selbst.</p></section>
       <section class="help-card"><span>06 / IPHONE-APP</span><h2>Reise aufzeichnen</h2><p>Starte vor einer Reise oben auf der Weltkarte „Reise starten“ und beende sie danach mit „Beenden“. Das iPhone merkt sich dazwischen etwa alle 50 Meter den Standort; die Daten bleiben auf dem iPhone und werden nach 6 Monaten gelöscht. Aus jeder Aufzeichnung entsteht genau eine Reise mit den gefahrenen und gegangenen Strecken – immer direkt auf dem iPhone aus deiner Fotos-Mediathek, ohne auf den Upload zu warten: Läuft die Aufzeichnung länger als 30 Minuten, legt die App die Reise schon unterwegs an und lässt sie bis zum Beenden mitwachsen; sonst schlägt sie dir die Reise nach dem Beenden oder beim nächsten Öffnen vor. Dafür AlleReisen am besten vollen Zugriff auf die Fotos geben (iOS-Einstellungen › AlleReisen › Fotos), sonst findet die App nur die freigegebenen Aufnahmen. Ist OneDrive verbunden, bietet die App an, die Reise auf OneDrive umzustellen, sobald alle ihre Fotos dort sind (auch in der Reise unter „Bearbeiten“ › „Auf OneDrive umstellen“); dann ist sie auch auf dem iPad und auf deiner Website. Eine Reise-Automatik am eigenen Server lässt die Zeit deiner Aufzeichnungen aus, damit keine zweite Reise entsteht. Ein Tipp genügt; die Strecken werden gleich eingetragen. Die Einrichtung der Reise-Automatik am eigenen Server beschreibt docs/FOTOAUTOMATIK.md im Server-Repository.</p></section>`}
     </div>
     <button class="primary help-archive" type="button">Alle Reisen öffnen</button>
@@ -2613,7 +2542,7 @@ function renderPage() {
   worldMapPerson = null;
   const personal = hash.match(/^#reisen\/([a-z0-9-]{1,40})(\/karte)?$/);
   if (personal) { if (personal[2]) { worldMapPerson = personal[1]; home(); } else personalLibrary(personal[1]); return; }
-  if (hash === '#import' || (window.ReiseNativeUI && /^#import\/(local|onedrive)$/.test(hash))) { if (access.isAdmin || access.canImport) importer(); else go('#home'); return; }
+  if (hash === '#import' || (window.ReiseNativeUI && /^#import\/(local|onedrive)$/.test(hash))) { if ((access.isAdmin || access.canImport) && (access.isLocal || access.isMicrosoft || window.ReiseNativeUI)) importer(); else if (access.isAdmin || access.canImport) app.replaceChildren(appOnlyImportHint()); else go('#home'); return; }
   const day = hash.match(/^#trip\/([^/]+)\/day\/([^/]+)/);
   const station = hash.match(/^#trip\/([^/]+)\/(?:station|place)\/([^/]+)/);
   const journey = hash.match(/^#trip\/([^/]+)/);
@@ -3846,7 +3775,7 @@ async function renderRoute(serverId) {
           marker.on('click', () => stopsNode.querySelector('button')?.click());
           marker.getElement()?.setAttribute('aria-label', 'Fotos dieser Reise öffnen');
         }
-      } else mapNode.textContent = 'Für diese Reise sind keine GPS-Daten vorhanden.';
+      } else { mapNode.textContent = 'Für diese Reise sind keine GPS-Daten vorhanden.'; mapNode.classList.add('route-map-empty'); }
       return;
     }
     if (window.ReiseAppleMaps && await window.ReiseAppleMaps.available()) {
@@ -3927,6 +3856,15 @@ async function renderRoute(serverId) {
   } catch {
     mapNode.textContent = 'Die Stationskarte konnte nicht geladen werden.';
   }
+}
+// 7b: accounts signed in without Microsoft (e-mail/password) bring trips from the iPhone app; OneDrive import needs Microsoft.
+function appOnlyImportHint() {
+  const box = document.createElement('div'); box.className = 'app-only-import';
+  const text = document.createElement('p'); text.className = 'hint';
+  text.textContent = 'Neue Reisen kommen aus der iPhone-App: dort ein Album importieren oder eine Reise aufzeichnen und „Auf die Website bringen“ wählen.';
+  box.append(text);
+  if (access.microsoftLogin && !access.isLocal) { const link = document.createElement('a'); link.className = 'edit-link'; link.href = './api/login.php?microsoft=1'; link.textContent = 'Für Reisen aus OneDrive mit Microsoft anmelden'; box.append(link); }
+  return box;
 }
 function importer() { renderMediaImporter({ app, access, go, onImported: record => { const index = remoteTrips.findIndex(trip => trip.id === record.id); if (index >= 0) remoteTrips[index] = record; else remoteTrips.unshift(record); go('#trip/' + record.id); } }); }
 

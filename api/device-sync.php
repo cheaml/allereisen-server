@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/account-kind.php';
 require_once __DIR__.'/bootstrap.php';
 require_once __DIR__.'/device-sync-data.php';
 header('Cache-Control: no-store');
@@ -101,7 +102,7 @@ if($action==='token'&&$_SERVER['REQUEST_METHOD']==='POST') {
 }
 $header=(string)($_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'');
 if(!preg_match('/^Bearer ([a-f0-9]{64})$/D',$header,$match))json(['error'=>'Bitte Website in der App verbinden.'],401);
-$q=$db->prepare("SELECT d.user_id FROM device_sync_devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=? AND d.expires_at>NOW() AND u.microsoft_id IS NOT NULL AND u.microsoft_id<>''");$q->execute([hash('sha256',$match[1])]);$owner=(int)$q->fetchColumn();
+$q=$db->prepare("SELECT d.user_id FROM device_sync_devices d JOIN users u ON u.id=d.user_id WHERE d.token_hash=? AND d.expires_at>NOW() AND ".full_account_sql('u'));$q->execute([hash('sha256',$match[1])]);$owner=(int)$q->fetchColumn();
 if(!$owner)json(['error'=>'Website-Verbindung abgelaufen. Bitte erneut verbinden.'],401);
 session_write_close();
 // Bearer authority is request-local and never upgrades a browser cookie.
@@ -133,7 +134,7 @@ if($action==='view-catalog'&&$_SERVER['REQUEST_METHOD']==='GET'){
         $view['metadata'][$trip['id'].'/trip/'.$trip['id']]['read_only']=true;
         // 0.5: the app offers "Zum Bearbeiten auf dieses Gerät laden" only on the account's own trips.
         // Same trips as action=catalog (own OneDrive trips), so loading one always finds it there.
-        $view['metadata'][$trip['id'].'/trip/'.$trip['id']]['own']=((int)$trip['user_id']===(int)$owner)&&(!$hasSource||$trip['source_provider']==='onedrive');
+        $view['metadata'][$trip['id'].'/trip/'.$trip['id']]['own']=((int)$trip['user_id']===(int)$owner)&&(!$hasSource||in_array($trip['source_provider'],['onedrive','upload'],true));
         $views[]=$view;
     }
     $q=$db->prepare('SELECT display_name AS displayName,email FROM users WHERE id=?');$q->execute([$owner]);
@@ -150,20 +151,44 @@ if($action==='family-circle') {
 if($action==='capabilities'&&$_SERVER['REQUEST_METHOD']==='GET') {
     require_once __DIR__.'/device-sync-capabilities.php';json(device_sync_capabilities($db,$config,$owner));
 }
+// 0.8: photo store - the app uploads web copies and previews of its trips from the iPhone's photos (media-uploads.php).
+//   GET  media-upload-status&trip=ID                     what is still missing, used and allowed bytes
+//   PUT  media-upload&trip=ID&media=ID&kind=web|thumb    body: the JPEG
+if(in_array($action,['media-upload','media-upload-status'],true)){
+    require_once __DIR__.'/media-uploads.php';
+    $settings=upload_settings($config);
+    if(!$settings)json(['error'=>'Diese Website hat keinen Fotospeicher.'],409);
+    if(!device_sync_importer_allowed($db,$owner))json(['error'=>'Keine Importberechtigung.'],403);
+    try{
+        if($action==='media-upload-status'&&$_SERVER['REQUEST_METHOD']==='GET')json(upload_missing($db,$settings,$owner,(string)($_GET['trip']??'')));
+        if($action==='media-upload'&&in_array($_SERVER['REQUEST_METHOD'],['PUT','POST'],true)){
+            if((int)($_SERVER['CONTENT_LENGTH']??0)>UPLOAD_KINDS['web'])json(['error'=>'Die Datei ist zu groß.'],413);
+            $body=(string)file_get_contents('php://input',false,null,0,UPLOAD_KINDS['web']+1);
+            json(['ok'=>true]+upload_store($db,$settings,$owner,(string)($_GET['trip']??''),(string)($_GET['media']??''),(string)($_GET['kind']??''),$body));
+        }
+    }catch(RuntimeException $e){$code=$e->getCode();json(['error'=>$e->getMessage()],$code>=400&&$code<600?$code:500);}
+    json(['error'=>'Methode nicht erlaubt.'],405);
+}
 // Deleting a trip on the server from the app (owners of the trip and admins, like on the website).
 if($action==='trip-delete'&&$_SERVER['REQUEST_METHOD']==='DELETE') {
     $_SESSION=['user_id'=>$owner,'auth_method'=>'microsoft'];
     $_GET['action']='trip';
     require __DIR__.'/api.php';exit;
 }
-// Automation schedule from the app: only the owner of the automation (see travel-automation-setup.php).
-if($action==='travel-automation'&&in_array($_SERVER['REQUEST_METHOD'],['GET','PATCH'],true)) {
-    require_once __DIR__.'/travel-automation-settings.php';
-    require_once __DIR__.'/travel-automation.php';
+/** The automation's settings path and settings for its owner (an admin with the owner's address); anyone else gets
+ * {available:false}. Shared by travel-automation, travel-recording and travel-backfill. */
+function device_sync_travel_owner(PDO $db,array $config,int $owner):array {
     try{$path=travel_settings_path(dirname(__DIR__),$config['travel_automation_settings_file']??null);$settings=json_decode((string)file_get_contents($path),true,32,JSON_THROW_ON_ERROR);}
     catch(Throwable){json(['available'=>false]);}
     $q=$db->prepare('SELECT email,is_admin FROM users WHERE id=?');$q->execute([$owner]);$user=$q->fetch();
     if(!is_array($settings)||!$user||!(bool)$user['is_admin']||strcasecmp((string)$user['email'],(string)($settings['ownerEmail']??''))!==0)json(['available'=>false]);
+    return [$path,$settings];
+}
+// Automation schedule from the app: only the owner of the automation (see travel-automation-setup.php).
+if($action==='travel-automation'&&in_array($_SERVER['REQUEST_METHOD'],['GET','PATCH'],true)) {
+    require_once __DIR__.'/travel-automation-settings.php';
+    require_once __DIR__.'/travel-automation.php';
+    [$path,$settings]=device_sync_travel_owner($db,$config,$owner);
     if($_SERVER['REQUEST_METHOD']==='PATCH'){
         // mode: off / night / frequent (0.3.4); frequentRuns (bool) from the first 0.3.4 test builds.
         try{
@@ -184,11 +209,15 @@ if($action==='travel-automation'&&in_array($_SERVER['REQUEST_METHOD'],['GET','PA
 if($action==='travel-recording'&&in_array($_SERVER['REQUEST_METHOD'],['GET','POST'],true)) {
     require_once __DIR__.'/travel-automation-settings.php';
     require_once __DIR__.'/travel-automation.php';
-    try{$path=travel_settings_path(dirname(__DIR__),$config['travel_automation_settings_file']??null);$settings=json_decode((string)file_get_contents($path),true,32,JSON_THROW_ON_ERROR);}
-    catch(Throwable){json(['available'=>false]);}
-    $q=$db->prepare('SELECT email,is_admin FROM users WHERE id=?');$q->execute([$owner]);$user=$q->fetch();
-    if(!is_array($settings)||!$user||!(bool)$user['is_admin']||strcasecmp((string)$user['email'],(string)($settings['ownerEmail']??''))!==0)json(['available'=>false]);
+    [$path,$settings]=device_sync_travel_owner($db,$config,$owner);
     $private=travel_private_directory($path,(string)$settings['ownerEmail']);
+    // 0.8.1: periods of trips the app made from the iPhone's photos ("Alte Reisen finden"); the automation leaves their
+    // OneDrive copies alone (travel_photo_ranges). Separate from the recordings, which the app lists and offers.
+    if($_SERVER['REQUEST_METHOD']==='POST'&&($input['mode']??null)==='photo-trips'){
+        try{json(['available'=>true,'added'=>travel_photo_ranges_add($private,$input['ranges']??null,time())]);}
+        catch(InvalidArgumentException){json(['error'=>'Ungültiger Zeitraum.'],422);}
+        catch(Throwable){json(['error'=>'Die Zeiträume konnten am Server nicht gespeichert werden.'],500);}
+    }
     if($_SERVER['REQUEST_METHOD']==='POST'){
         try{if(isset($input['participant']))travel_owner_participant_save($private,$input['participant']);
             $mode=(string)($input['mode']??'');$recordings=$mode==='participant'?travel_recordings($private):travel_recording_change($private,$mode,time(),(string)($settings['timezone']??'Europe/Vienna'),is_int($input['from']??null)?$input['from']:null,is_int($input['until']??null)?$input['until']:null);}
@@ -210,6 +239,54 @@ if($action==='travel-recording'&&in_array($_SERVER['REQUEST_METHOD'],['GET','POS
     // 0.6.7: never - the app always makes them right away from the iPhone's photos (the automation leaves the recorded
     // periods alone). The app has followed this flag since 0.6.0, so older app versions do the same.
     json(['available'=>true,'tripsFromRecordings'=>false,'home'=>$home,'active'=>$active!==null,'recording'=>$latest===null?null:['id'=>$latest['id'],'title'=>$latest['title'],'from'=>gmdate(DATE_ATOM,$latest['from']),'until'=>$latest['until']===null?null:gmdate(DATE_ATOM,$latest['until'])],'recordings'=>$list]);
+}
+// 1.0: "Zeitraum aus OneDrive nachholen" in the app, like "Alte Reisen finden": the period the automation catches up
+// and the trips it found there, offered for a choice (same as the settings page, see travel_choice_settle).
+//   GET   travel-backfill                                   period, state of the search, found trips
+//   PATCH travel-backfill  {from:'Y-m-d', until:'Y-m-d'|'', trips?:bool} search this period on the next runs (trips=false: only
+//                          captures for existing trips, no new trips proposed)
+//   POST  travel-backfill  {shown:[id], chosen:[id], titles:{id:title}}  chosen trips are made, the others dropped
+//   GET   travel-backfill-thumb&id=ITEM[&size=large]         preview of a capture of a found trip
+if(in_array($action,['travel-backfill','travel-backfill-thumb'],true)&&in_array($_SERVER['REQUEST_METHOD'],['GET','PATCH','POST'],true)) {
+    require_once __DIR__.'/travel-automation-settings.php';
+    require_once __DIR__.'/travel-automation.php';
+    require_once __DIR__.'/travel-review.php';
+    [$path,$settings]=device_sync_travel_owner($db,$config,$owner);
+    $private=travel_private_directory($path,(string)$settings['ownerEmail']);
+    if($action==='travel-backfill-thumb'){
+        $id=(string)($_GET['id']??'');if($_SERVER['REQUEST_METHOD']!=='GET'||!travel_choice_item($private,$id))json(['error'=>'Nicht gefunden.'],404);
+        travel_review_send_thumb($db,$config,$owner,$id,($_GET['size']??'')==='large');
+    }
+    $made=null;$dropped=null;
+    try{
+        if($_SERVER['REQUEST_METHOD']==='PATCH'){
+            $settings=travel_apply_backfill($settings,$input['from']??null,$input['until']??'',$input['trips']??true);
+            travel_save($path,$settings);
+        }
+        if($_SERVER['REQUEST_METHOD']==='POST'){
+            $list=static fn($v)=>is_array($v)?array_values(array_filter($v,'is_string')):[];
+            $titles=is_array($input['titles']??null)?array_filter($input['titles'],'is_string'):[];
+            [$made,$dropped]=travel_choice_settle($private,$list($input['shown']??null),$list($input['chosen']??null),$titles);
+        }
+    }
+    catch(InvalidArgumentException){json(['error'=>'Bitte einen gültigen Zeitraum wählen: Anfang vor dem Ende, nicht in der Zukunft.'],422);}
+    catch(TravelReviewError $e){json(['error'=>$e->getMessage()],423);}
+    catch(Throwable){json(['error'=>'Am Server konnte nichts gespeichert werden. Bitte später erneut versuchen.'],500);}
+    $zone=(string)($settings['timezone']??'Europe/Vienna');
+    $choices=[];foreach(travel_choice_list($private) as $c){
+        try{$existing=travel_choice_existing($db,$owner,$c['first'],$c['last'],$zone);}catch(PDOException){$existing=null;}
+        $choices[]=['id'=>$c['id'],'title'=>$c['title'],'first'=>$c['first'],'last'=>$c['last'],'count'=>$c['count'],'items'=>$c['items'],'existing'=>$existing];
+    }
+    $day=static fn($v)=>is_string($v)&&$v!==''?substr($v,0,10):null;
+    $last=travel_last_run($private);$done=$last['backfillDone']??null;
+    $done=$done!==null&&($done['from']??null)===($settings['backfillFrom']??null)&&($done['until']??null)===($settings['backfillUntil']??null)?$done:null;
+    // 1.0.1: status lines of the period (trips, captures, review) once a run has counted this period.
+    $stats=travel_summary($private)['period']??null;$searching=!empty($settings['backfillFrom'])&&$done===null;
+    $lines=is_array($stats)&&($stats['from']??null)===($settings['backfillFrom']??null)&&($stats['until']??null)===($settings['backfillUntil']??null)?travel_period_lines($stats,$searching,(bool)($settings['backfillTrips']??true)):null;
+    json(['available'=>true,'mode'=>travel_mode($settings),'from'=>$day($settings['backfillFrom']??null),'until'=>$day($settings['backfillUntil']??null),'trips'=>(bool)($settings['backfillTrips']??true),
+        'searching'=>$searching,'doneAt'=>$done===null?null:(string)($done['at']??''),
+        'status'=>$lines===null?null:['trips'=>$lines[0],'media'=>$lines[1],'review'=>$lines[2],'done'=>$lines[3]],
+        'choices'=>$choices]+($made===null?[]:['made'=>$made,'dropped'=>$dropped]));
 }
 if($action==='administration') {
     require_once __DIR__.'/device-sync-admin.php';
@@ -239,13 +316,13 @@ if($action==='route-cache'&&$_SERVER['REQUEST_METHOD']==='POST') {
 if($action==='disconnect'&&$_SERVER['REQUEST_METHOD']==='POST'){$q=$db->prepare('DELETE FROM device_sync_devices WHERE token_hash=?');$q->execute([hash('sha256',$match[1])]);json(['ok'=>true]);}
 if($action==='catalog-index'&&$_SERVER['REQUEST_METHOD']==='GET') {
     $db->beginTransaction();
-    $filter=device_sync_has_column($db,'trips','source_provider')?" AND source_provider='onedrive'":'';
+    $filter=device_sync_has_column($db,'trips','source_provider')?" AND source_provider IN ('onedrive','upload')":'';
     $q=$db->prepare('SELECT id,title,UNIX_TIMESTAMP(updated_at) AS epoch FROM trips WHERE user_id=?'.$filter.' ORDER BY updated_at DESC,id');$q->execute([$owner]);
     $rows=[];foreach($q->fetchAll() as $row)$rows[]=['id'=>$row['id'],'title'=>$row['title'],'modifiedAt'=>$row['epoch']===null?null:gmdate('Y-m-d\TH:i:s\Z',(int)$row['epoch']),'revision'=>device_sync_export($db,$owner,$row['id'])['revision']];$db->commit();json(['trips'=>$rows]);
 }
 if($action==='catalog'&&$_SERVER['REQUEST_METHOD']==='GET') {
     $db->beginTransaction();
-    $filter=device_sync_has_column($db,'trips','source_provider')?" AND source_provider='onedrive'":'';
+    $filter=device_sync_has_column($db,'trips','source_provider')?" AND source_provider IN ('onedrive','upload')":'';
     $q=$db->prepare('SELECT id FROM trips WHERE user_id=?'.$filter.' ORDER BY id');$q->execute([$owner]);
     $snapshots=array_map(static fn($id)=>device_sync_export($db,$owner,$id),$q->fetchAll(PDO::FETCH_COLUMN));$db->commit();
     json(['protocol'=>1,'trips'=>$snapshots]);

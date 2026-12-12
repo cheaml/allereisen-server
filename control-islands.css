@@ -1,11 +1,9 @@
 /* Shared web/iOS/Windows/Android control islands. Keep photos and maps colourful. */
-:root{--island-background:#686868;--island-active:#454545;--island-hover:#555555;--island-text:#ffffff;--island-border:#ffffff60}
 :is(.journey-nav,.native-journey-nav,.journey-more[open],.native-journey-more[open]),html body .media-lightbox.media-lightbox :is(.media-slide-controls,.media-bottom-dock,.media-playback-island,.media-zoom-island,.media-map-corner,.media-lightbox-close,.media-lightbox-nav,.media-status-island){background:var(--island-background)!important;color:var(--island-text)!important;border-color:var(--island-border)!important}
 :is(.journey-nav,.native-journey-nav) :is(button,summary),html body .media-lightbox.media-lightbox :is(.media-slide-controls,.media-bottom-dock,.media-playback-island,.media-zoom-island) :is(button,select,label){background:transparent!important;color:var(--island-text)!important}
 :is(.journey-nav,.native-journey-nav) :is(button,summary):hover,html body .media-lightbox.media-lightbox :is(button,select):hover{background:var(--island-hover)!important}
 :is(.journey-nav,.native-journey-nav) :is(button,summary):focus-visible,html body .media-lightbox.media-lightbox :is(button,select):focus-visible{outline:3px solid white!important;outline-offset:2px}
 .journey-nav .journey-action[aria-current=page],.native-journey-nav>button[aria-current=page],:is(.journey-more,.native-journey-more) .native-icon-button[aria-pressed=true],.media-lightbox .media-slide-controls .native-icon-button[aria-pressed=true]{background:var(--island-active)!important;color:var(--island-text)!important}
-.media-lightbox .media-photo-duration option{background:var(--island-background);color:var(--island-text)}
 :is(.journey-editing,.native-editing-badge){background:var(--island-active)!important;color:var(--island-text)!important}
 .archive-status-row span{overflow-wrap:anywhere}
 /* Map buttons shrink towards their existing corner; station symbols retain their size. */
@@ -14,25 +12,23 @@
 .leaflet-bottom .leaflet-control-zoom{transform-origin:bottom left}
 .leaflet-bottom.leaflet-right .leaflet-control-zoom{transform-origin:bottom right}
 /* File information stays below the playback menu in both orientations. */
-.media-lightbox .media-video-status{position:absolute;z-index:3000;top:50%;bottom:auto;left:max(16px,var(--native-safe-left,0px));right:max(16px,var(--native-safe-right,0px));transform:translateY(-50%);padding:16px;border-radius:12px;background:#18211ff2;color:#fff;text-align:center;white-space:pre-wrap;pointer-events:none}
-.media-lightbox.island-slideshow figure.media-day-backdrop{position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;z-index:0;pointer-events:none}
-.media-lightbox.island-slideshow figure.media-day-backdrop :is(img,video){width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;opacity:.55}
+.media-lightbox .media-video-status{position:absolute;z-index:3000;top:50%;bottom:auto;left:max(16px,var(--native-safe-left,0px));right:max(16px,var(--native-safe-right,0px));transform:translateY(-50%);padding:16px;border-radius:12px;background:#131d26f2;color:#fff;text-align:center;white-space:pre-wrap;pointer-events:none}
+
  html body .media-lightbox.island-slideshow figure figcaption{left:50%!important;right:auto!important;bottom:calc(0px + max(env(safe-area-inset-bottom),var(--native-safe-bottom,0px)))!important;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px - max(env(safe-area-inset-left),var(--native-safe-left,0px)) - max(env(safe-area-inset-right),var(--native-safe-right,0px)));box-sizing:border-box;margin:0;padding:1px 6px!important;font:11px/14px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;background:#0008;color:#fff;pointer-events:none;z-index:15}
- html body .media-lightbox.island-slideshow>.media-playback-island,html body .media-lightbox.island-slideshow>.media-status-island{bottom:calc(18px + max(env(safe-area-inset-bottom),var(--native-safe-bottom,0px)))!important}
 
 /* Colour scheme K3 (0.3.2): sand surfaces, espresso islands, terracotta actions, sunset highlights, pine for headings. */
-:root{--paper:#f8eddc;--ink:#2b241f;--acid:#f2a052;--muted:#8b7765;--line:#e3cfb2;--surface-green:#f3e2c7;--field-green:#fbf3e6;--line-green:#dfc39c;
- --island-background:#5b4636;--island-active:#443328;--island-hover:#6d5645;--action:#b8573f;--island-text:#fffaf0;--island-border:#fffaf055;
- --k3-card:#fbf1e2;--k3-card-line:#e2c59c;--k3-current:#f6cf9c;--k3-current-line:#d9823f;--k3-reading:#26473ee6}
+:root{--paper:#f4f7f8;--ink:#13232e;--acid:#e8743b;--muted:#4f616c;--note-bg:#fff4e5;--note-line:#e8b77a;--line:#d6e1e6;--surface-green:#d2e0e8;--field-green:#ecf2f5;--line-green:#abc2d0;
+ --island-background:#16324a;--island-active:#0f2536;--island-hover:#234560;--action:#b94923;--island-text:#ffffff;--island-border:#ffffff55;
+ --k3-card:#e9f0f4;--k3-card-line:#acc3d2;--k3-current:#b8cdda;--k3-current-line:#d86131;--k3-reading:#16324ae6}
 body{background:var(--paper)}
-:root body :is(.journey-day-card,.unified-day-page .station-note-section){background:var(--k3-card);border-color:var(--k3-card-line);color:#3a2c22}
+:root body :is(.journey-day-card,.unified-day-page .station-note-section){background:var(--k3-card);border-color:var(--k3-card-line);color:#273035}
 :root body .journey-day-card[aria-current]{background:var(--k3-current);border-color:var(--k3-current-line)}
-:root body .trip-day-heading{background:#f6e3c4!important;border-color:var(--k3-card-line)!important}
-:root body .unified-day-header{background:#fbe7c9!important;border-color:#e2b98a!important}
-:root body :is(.unified-day-overview,.station-page-head,.station-layout){background:#fbf3e6!important;border-color:var(--k3-card-line)!important}
-:root body .trip-card{background:#fbf3e6;border-color:var(--line)}
-:root body .media-lightbox .media-slide-story:not(.media-slide-end),:root body .media-day-date{background:var(--k3-reading)!important;border-color:#f2a05288!important}
-body.native-ios:has(.trip-day-heading):not(.media-slideshow-open)::before{background:#f6e3c4}
+:root body .trip-day-heading{background:#d2e0e8!important;border-color:var(--k3-card-line)!important}
+:root body .unified-day-header{background:#d9e4eb!important;border-color:#d86131!important}
+:root body :is(.unified-day-overview,.station-page-head,.station-layout){background:var(--surface-soft,#ecf2f5)!important;border-color:var(--k3-card-line)!important}
+:root body .trip-card{background:var(--surface-soft,#ecf2f5);border-color:var(--line)}
+:root body .media-lightbox .media-slide-story:not(.media-slide-end),:root body .media-day-date{background:var(--k3-reading)!important;border-color:#e8743b88!important}
+body.native-ios:has(.trip-day-heading):not(.media-slideshow-open)::before{background:#d2e0e8}
 :root body .trip-search button{border:1px solid var(--action)!important;border-radius:12px!important;background:var(--paper)!important;color:var(--action)!important;font:600 14px/1.35 var(--font-body,system-ui),sans-serif!important;padding:10px 14px!important;cursor:pointer}
 :root body .native-source-choice[aria-pressed="true"]{border-color:var(--action);background:var(--k3-current)}
 :root body :is(.native-server-settings>button,.native-health-settings>button,.native-server-admin button,.native-info-links>button):not(.danger){border-color:var(--action);background:var(--paper);color:var(--action)}
@@ -40,49 +36,45 @@ body.native-ios:has(.trip-day-heading):not(.media-slideshow-open)::before{backgr
 
 /* Settings for all trips, one-line account status and the "Reise bearbeiten" sheet (0.3.3). */
 :root body .settings-intro{max-width:44rem;color:var(--ink);opacity:.8;margin:.25rem 0 1rem}
-:root body .settings-group{font:700 12px/1.2 var(--font-body,system-ui),sans-serif;letter-spacing:2.2px;text-transform:uppercase;color:#6b5a4c;margin:1.6rem 0 .5rem;border:0}
+:root body .settings-group{font:700 12px/1.2 var(--font-body,system-ui),sans-serif;letter-spacing:2.2px;text-transform:uppercase;color:#535d64;margin:1.6rem 0 .5rem;border:0}
 :root body .connection-note{font-weight:600;margin:.25rem 0 .5rem}
-:root body .connection-note[data-state="ok"]::before{content:"● ";color:#3f8f5f}
-:root body .connection-note[data-state="off"]::before{content:"● ";color:#b9a58f}
-:root body .server-step{border-top:1px solid #f0e2cc;margin-top:.9rem;padding-top:.6rem}
+:root body .connection-note[data-state="ok"]::before{content:"● ";color:#3f6b8f}
+:root body .connection-note[data-state="off"]::before{content:"● ";color:#98a7b0}
+:root body .server-step{border-top:1px solid #d4e0e8;margin-top:.9rem;padding-top:.6rem}
 :root body .server-step h3{font:700 14px/1.3 var(--font-body,system-ui),sans-serif;margin:0 0 .4rem}
 :root body .server-step-item{margin:.35rem 0 .7rem}
 :root body .server-step-item>.hint{margin:.25rem 0 0;font-size:13px;opacity:.85}
 :root body .server-step-item:has(>button[hidden]){display:none}
 :root body .archive-account-line{margin:.1rem 0 1rem}
-:root body .archive-account-button,:root body .archive-account-line>a{all:unset;cursor:pointer;font-size:13px;color:#5e4f43;border-bottom:1px dotted #b9a58f}
-:root body .archive-account-line[data-state="warning"] .archive-account-button{color:#a3402c;border-color:#a3402c}
+:root body .archive-account-button,:root body .archive-account-line>a{all:unset;cursor:pointer;font-size:13px;color:#495258;border-bottom:1px dotted #98a7b0}
+:root body .archive-account-line[data-state="warning"] .archive-account-button{color:#ae4921;border-color:#ae4921}
 :root body .library-settings-open{margin-left:auto}
 /* Personal travel page: switch between list and map; the map island names whose trips they are. */
-:root body .personal-switch{display:inline-flex;align-items:center;min-height:40px;margin:0;border:1px solid var(--action);background:var(--paper);color:var(--action);border-radius:999px;padding:9px 16px;font:700 13px/1.1 var(--font-body,system-ui),sans-serif;text-transform:none;letter-spacing:normal;box-shadow:0 4px 14px rgba(43,36,31,.18);cursor:pointer}
+:root body .personal-switch{display:inline-flex;align-items:center;min-height:40px;margin:0;border:1px solid var(--action);background:var(--paper);color:var(--action);border-radius:999px;padding:9px 16px;font:700 13px/1.1 var(--font-body,system-ui),sans-serif;text-transform:none;letter-spacing:normal;box-shadow:0 4px 14px rgba(34,38,40,.18);cursor:pointer}
 :root body .personal-switch:hover{background:var(--action);color:#fff}
-:root body .personal-map-bar{position:absolute;z-index:700;top:16px;right:16px;display:flex;align-items:center;gap:12px;padding:5px 5px 5px 16px;border:1px solid #ffffffb0;border-radius:999px;background:#f4f0e8f5;box-shadow:0 4px 16px #102d2325;color:var(--pine);font:600 14px/1.2 var(--font-body,system-ui),sans-serif}
+:root body .personal-map-bar{position:absolute;z-index:700;top:16px;right:16px;display:flex;align-items:center;gap:12px;padding:5px 5px 5px 16px;border:1px solid #ffffffb0;border-radius:999px;background:#ebeff1f5;box-shadow:0 4px 16px #10202d25;color:var(--pine);font:600 14px/1.2 var(--font-body,system-ui),sans-serif}
 @media(max-width:600px){:root body .personal-map-bar{top:136px;left:12px;right:auto}}
-:root body :is(.trip-edit-open,.library-settings-open){position:fixed;z-index:1200;top:calc(var(--native-safe-top,0px) + 12px);right:calc(var(--native-safe-right,0px) + 12px);border:1px solid var(--action);background:var(--paper);color:var(--action);border-radius:999px;padding:9px 14px;font:700 13px/1.1 var(--font-body,system-ui),sans-serif;box-shadow:0 4px 14px rgba(43,36,31,.18);cursor:pointer}
+:root body :is(.trip-edit-open,.library-settings-open){position:fixed;z-index:1200;top:calc(var(--native-safe-top,0px) + 12px);right:calc(var(--native-safe-right,0px) + 12px);border:1px solid var(--action);background:var(--paper);color:var(--action);border-radius:999px;padding:9px 14px;font:700 13px/1.1 var(--font-body,system-ui),sans-serif;box-shadow:0 4px 14px rgba(34,38,40,.18);cursor:pointer}
 :root body .trip-edit-open[aria-pressed="true"]{background:var(--action);color:#fff}
 :root body.trip-editing::after{content:"";position:fixed;inset:0;border:3px solid var(--action);pointer-events:none;z-index:1100}
-:root body .trip-editor-inline{margin:12px 16px 16px;padding:14px 16px;border:1px solid #e2c59c;border-radius:16px;background:#fffaf2;color:var(--ink)}
-:root body .trip-editor-inline > .eyebrow{margin:0 0 4px;color:#a3402c;font-weight:700}
+:root body .trip-editor-inline{margin:12px 16px 16px;padding:14px 16px;border:1px solid #acc3d2;border-radius:16px;background:#f6f9fb;color:var(--ink)}
+:root body .trip-editor-inline > .eyebrow{margin:0 0 4px;color:#ae4921;font-weight:700}
 :root body .trip-editor-inline > .hint{margin:0 0 10px;font-size:13px}
-:root body .trip-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-:root body .trip-editor-head h2{font-family:var(--font-display,'Playfair Display'),serif;margin:0;font-size:1.6rem}
-:root body .trip-editor-subtitle{margin:.2rem 0 .8rem;color:#5e4f43}
-:root body .trip-editor-mode{background:#fffaf2;border:1px solid #e2c59c;border-radius:14px;padding:12px 14px;margin-bottom:12px}
-:root body .trip-editor-mode label{font-weight:700;display:flex;gap:8px;align-items:center}
+
 :root body .trip-editor-tools .trip-management{border:0;padding:0;margin:0;background:none}
 :root body .trip-editor-tools .trip-management-section{margin:0 0 10px}
-:root body .trip-editor-danger{border-top:1px solid #e2c59c;margin-top:14px;padding-top:12px}
-:root body .trip-editor-delete{color:#a3402c!important;border-color:#a3402c!important}
-:root body .media-remove-bar{position:sticky;top:calc(var(--native-safe-top,0px) + 8px);z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#fffaf2;border:1px solid var(--action);border-radius:14px;padding:10px 14px;margin:0 0 12px}
+:root body .trip-editor-danger{border-top:1px solid #acc3d2;margin-top:14px;padding-top:12px}
+:root body .trip-editor-delete{color:#ae4921!important;border-color:#ae4921!important}
+:root body .media-remove-bar{position:sticky;top:calc(var(--native-safe-top,0px) + 8px);z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#f6f9fb;border:1px solid var(--action);border-radius:14px;padding:10px 14px;margin:0 0 12px}
 :root body .media-remove-bar .hint{flex-basis:100%;margin:0;font-size:12px;opacity:.85}
 :root body .media-remove-count{font-weight:700;margin-right:auto}
 :root body .media-remove-pick{display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 0;cursor:pointer}
 :root body .media-remove-pick input{width:20px;height:20px;accent-color:var(--action)}
 :root body .media-move-dialog{border:0;border-radius:18px;padding:22px;max-width:min(440px,calc(100vw - 32px));box-shadow:0 18px 50px rgba(0,0,0,.25)}
-:root body .media-move-dialog::backdrop{background:rgba(20,16,12,.45)}
+:root body .media-move-dialog::backdrop{background:rgba(14,17,18,.45)}
 :root body .media-move-dialog h2{margin:0 0 8px;font-size:20px}
 :root body .media-move-dialog label{display:grid;gap:6px;font-weight:700;margin:12px 0 6px}
-:root body .media-move-dialog select{font:inherit;padding:10px;border-radius:10px;border:1px solid #c9bfb2;max-width:100%}
+:root body .media-move-dialog select{font:inherit;padding:10px;border-radius:10px;border:1px solid #b7bfc4;max-width:100%}
 :root body .media-move-dialog .hint{font-size:12px;opacity:.85}
 :root body .media-move-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:14px}
 /* "Alle Reisen": sign-in status in the row of the ÜBERSICHT label */
@@ -92,274 +84,244 @@ body.native-ios:has(.trip-day-heading):not(.media-slideshow-open)::before{backgr
 /* 0.3.3: the bottom menu yields while a map is moved; a handle brings it back at once. */
 /* 0.3.4: like the slideshow map, everything slides to its edge and leaves a tab ("Lasche"): the menu down to the
    handle, the floating buttons to the right edge. Opacity also drops, so native map cut-outs vanish at once. */
-:root body :is(.native-journey-nav,.journey-nav,.trip-edit-open,.library-settings-open){transition:translate .22s ease,opacity .22s ease,visibility 0s linear 0s}
+:is(.native-journey-nav,.journey-nav,.trip-edit-open,.library-settings-open){transition:translate .22s ease,opacity .22s ease,visibility 0s linear 0s}
 :root body.menu-yielding :is(.native-journey-nav,.journey-nav,.trip-edit-open,.library-settings-open){opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:translate .22s ease,opacity .22s ease,visibility 0s linear .22s}
 :root body.menu-yielding :is(.native-journey-nav,.journey-nav){translate:0 calc(100% + 24px)}
 :root body.menu-yielding :is(.trip-edit-open,.library-settings-open){translate:calc(100% + 24px) 0}
 .menu-yield-tab{display:none}
-body.menu-yielding:has(.trip-edit-open,.library-settings-open) .menu-yield-tab{display:flex;position:fixed;z-index:1201;top:calc(var(--native-safe-top,0px) + 12px);right:0;align-items:center;justify-content:center;width:26px;height:40px;padding:0;border:0;border-radius:14px 0 0 14px;background:#5b4636;color:#f4f0e8;font:700 20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 12px #0003;touch-action:pan-y}
+body.menu-yielding:has(.trip-edit-open,.library-settings-open) .menu-yield-tab{display:flex;position:fixed;z-index:1201;top:calc(var(--native-safe-top,0px) + 12px);right:0;align-items:center;justify-content:center;width:26px;height:40px;padding:0;border:0;border-radius:14px 0 0 14px;background:#16324a;color:#ebeff1;font:700 20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 12px #0003;touch-action:pan-y}
 body.menu-yielding .menu-yield-tab::before{content:"‹"}
 .menu-yield-handle{display:none}
-body.menu-yielding .menu-yield-handle{display:flex;position:fixed;z-index:2501;left:50%;bottom:calc(6px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));transform:translateX(-50%);align-items:center;justify-content:center;width:72px;height:28px;padding:0;border:0;border-radius:14px;background:#5b4636;cursor:pointer;box-shadow:0 3px 12px #0003}
-body.menu-yielding .menu-yield-handle::before{content:"";width:36px;height:5px;border-radius:3px;background:#f4f0e8}
-/* 0.3.3: the slideshow map is switched with a tab at the right edge ("‹ Karte") and "›" in the map. */
-html body .media-lightbox .media-map-tab{display:none!important}
-/* The tab sits at the height of the folded map: bottom corner on wide screens, above the playback island on
-   phones (iPhone: 104px, see native-ui.css). On phones the map itself also stays above the island. */
-@media (max-width:699px){
-:root body:not(.native-ios) .media-lightbox :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){bottom:calc(104px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))!important}
-}
-:root{--slide-map-bottom:calc(12px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))}
-@media (max-width:699px){:root{--slide-map-bottom:calc(104px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))}}
-body.native-ios{--slide-map-bottom:calc(104px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))}
-html body .media-lightbox.island-slideshow:not(.media-map-enabled)>.media-map-tab{display:flex!important;position:absolute;z-index:13;right:0;bottom:var(--slide-map-bottom);align-items:center;min-height:44px;padding:0 14px 0 16px;border:1px solid #ffffff45;border-right:0;border-radius:22px 0 0 22px;background:#18211fe8;color:#fff;font:600 14px/1 system-ui,sans-serif;cursor:pointer;touch-action:pan-y}
-.media-lightbox .media-map-fold{position:absolute;z-index:1000;top:8px;right:8px;left:auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid #ffffff60;border-radius:50%;background:#18211fe8;color:#fff;font:22px/1 system-ui,sans-serif;cursor:pointer}
-/* 0.3.3: larger slideshow map (it can be folded away). Phones: full width above the playback island. */
-:root body:not(.native-ios) .media-lightbox.island-slideshow :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){width:min(560px,calc(100% - 32px))!important;height:min(380px,46dvh)!important}
-@media (max-width:699px){:root body:not(.native-ios) .media-lightbox.island-slideshow :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){width:calc(100% - 24px)!important;height:min(320px,42dvh)!important}}
+body.menu-yielding .menu-yield-handle{display:flex;position:fixed;z-index:2501;left:50%;bottom:calc(6px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));transform:translateX(-50%);align-items:center;justify-content:center;width:72px;height:28px;padding:0;border:0;border-radius:14px;background:#16324a;cursor:pointer;box-shadow:0 3px 12px #0003}
+body.menu-yielding .menu-yield-handle::before{content:"";width:36px;height:5px;border-radius:3px;background:#ebeff1}
+
 /* 0.3.3: "Einstellungen" floats top right like "Reise bearbeiten" (same look, both yield while scrolling). */
 :root body .library-settings-open{margin:0;min-height:0;width:auto;text-transform:none;letter-spacing:normal}
 :root body .library-settings-open:hover,:root body .trip-edit-open:hover{background:var(--action);color:#fff}
-/* Phone landscape (all platforms): large slideshow map right of the playback island; tab at its height. */
-@media (orientation:landscape) and (max-height:500px){
-:root body:not(.native-ios) .media-lightbox.island-slideshow :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){width:min(46vw,calc(50vw - 110px))!important;height:calc(100dvh - 76px)!important;bottom:calc(12px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))!important}
-:root,body.native-ios{--slide-map-bottom:calc(12px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))}
-}
 :root body .library-head:has(.library-settings-open){padding-top:44px}
 /* 0.3.4: the floating "Einstellungen" button also sits top right on the world map; the trip count moves below it. */
 :root body .world-page:has(> .library-settings-open) .world-search-status{top:calc(var(--native-safe-top,0px) + 62px)}
 /* 0.3.5 layout (user design, 08.11.): flat black translucent bar at the very bottom, fixed header lines,
    white station circles; slideshow with a round close button, round map button and a full-width bar. */
-:root{--bar-bottom-pad:max(6px,calc(var(--app-safe-bottom,env(safe-area-inset-bottom,0px)) - 14px));--bar-height:calc(52px + var(--bar-bottom-pad));--app-dock:40px}
-html body :is(.native-journey-nav,.journey-nav):not(#_){position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;transform:none!important;width:auto!important;max-width:none!important;min-height:0!important;height:var(--bar-height)!important;margin:0!important;display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;grid-template-columns:none!important;align-items:stretch!important;gap:0!important;padding:4px calc(8px + var(--app-safe-right,0px)) var(--bar-bottom-pad) calc(8px + var(--app-safe-left,0px))!important;border:0!important;border-top:1px solid rgba(255,255,255,.08)!important;border-radius:0!important;background:rgba(10,10,10,.72)!important;backdrop-filter:blur(14px) saturate(140%)!important;-webkit-backdrop-filter:blur(14px) saturate(140%)!important;box-shadow:none!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_)>:is(button,.journey-action,.journey-more,.native-journey-more){width:auto!important;min-width:0!important;height:48px!important;min-height:44px!important;margin:0!important;padding:2px 0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#f2f2f2!important;box-shadow:none!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_) :is(.native-icon-button,.journey-action){display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_) svg{width:23px!important;height:23px!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_) .menu-caption{font:600 10px/1.1 var(--font-body,system-ui)!important;letter-spacing:0!important;text-transform:none!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_)>[aria-current=page],html body .journey-nav .journey-action[aria-current=page]{background:transparent!important;color:#f2a052!important}
+:root{--bar-bottom-pad:max(6px,calc(var(--app-safe-bottom,env(safe-area-inset-bottom,0px)) - 14px));--app-dock:40px}
+:is(.native-journey-nav,.journey-nav):not(#_){position:fixed!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;transform:none!important;width:auto!important;max-width:none!important;min-height:0!important;height:var(--bar-height)!important;margin:0!important;display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;align-items:stretch!important;gap:0!important;padding:4px calc(8px + var(--app-safe-right,0px)) var(--bar-bottom-pad) calc(8px + var(--app-safe-left,0px))!important;border:0!important;border-top:1px solid rgba(255,255,255,.08)!important;border-radius:0!important;background:rgba(12,28,44,.86)!important;backdrop-filter:blur(14px) saturate(140%)!important;-webkit-backdrop-filter:blur(14px) saturate(140%)!important;box-shadow:none!important}
+html body :is(.native-journey-nav,.journey-nav):not(#_)>:is(button,.journey-action,.journey-more,.native-journey-more){width:auto!important;min-width:0!important;margin:0!important;padding:2px 0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#f2f2f2!important;box-shadow:none!important}
+:is(.native-journey-nav,.journey-nav):not(#_) :is(.native-icon-button,.journey-action){display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center;}
+:is(.native-journey-nav,.journey-nav):not(#_) .menu-caption{font:600 10px/1.1 var(--font-body,system-ui)!important;letter-spacing:0!important;text-transform:none!important}
+html body :is(.native-journey-nav,.journey-nav):not(#_)>[aria-current=page],html body .journey-nav .journey-action[aria-current=page]{background:transparent!important;color:#e8743b!important}
 html body :is(.native-journey-nav,.journey-nav):not(#_) :is(button,summary):hover{background:rgba(255,255,255,.06)!important}
 :root body.menu-yielding :is(.native-journey-nav,.journey-nav){translate:0 calc(100% + 4px)}
-body.menu-yielding .menu-yield-handle{bottom:calc(4px + var(--bar-bottom-pad))!important;background:rgba(10,10,10,.72)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body.menu-yielding .menu-yield-handle{bottom:calc(4px + var(--bar-bottom-pad))!important;background:rgba(12,28,44,.86)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 html body:has(#app > .map-page){padding-top:var(--app-safe-top,0px)!important}
 
 /* Fixed header line (world map, all trips): title left, small line below, the page's button right. */
-html body .page-topbar:not(#_){flex-wrap:nowrap!important;flex-direction:row!important;justify-content:space-between!important;align-items:center!important;text-align:left!important;grid-template-columns:none!important;position:fixed!important;z-index:1200;top:0;left:0;right:0;box-sizing:border-box;display:flex!important;align-items:center;gap:10px;margin:0!important;padding:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 8px) calc(16px + var(--app-safe-right,0px)) 8px calc(16px + var(--app-safe-left,0px))!important;background:rgba(243,230,208,.97);box-shadow:0 1px 0 #e2c59c}
-html body .page-topbar:not(#_) .page-topbar-text{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}
-html body .page-topbar:not(#_) h1,html body .page-topbar:not(#_) .page-topbar-title{margin:0!important;font:600 21px/1.15 var(--font-display,"Playfair Display",serif)!important;color:#26473e!important}
-html body .page-topbar:not(#_) :is(.archive-account-line,.page-topbar-sub){margin:0!important;font-size:12px!important;color:#5b4636}
+html body .page-topbar:not(#_){flex-wrap:nowrap!important;flex-direction:row!important;justify-content:space-between;align-items:center!important;text-align:left!important;grid-template-columns:none;position:fixed!important;z-index:1200;top:0;left:0;right:0;box-sizing:border-box;display:flex!important;align-items:center;gap:10px;margin:0!important;padding:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 8px) calc(16px + var(--app-safe-right,0px)) 8px calc(16px + var(--app-safe-left,0px))!important;background:rgba(216,228,235,.97);box-shadow:0 1px 0 #acc3d2}
+.page-topbar:not(#_) .page-topbar-text{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}
+html body .page-topbar:not(#_) h1,html body .page-topbar:not(#_) .page-topbar-title{margin:0!important;font:600 21px/1.15 var(--font-display,"Playfair Display",serif)!important;color:var(--brand-ink,#16324a)!important}
+html body .page-topbar:not(#_) :is(.archive-account-line,.page-topbar-sub){margin:0!important;font-size:12px!important;color:var(--brand-ink,#16324a)}
 html body .page-topbar:not(#_) .archive-account-button{font-size:12px!important;border-bottom:0!important}
 html body .page-topbar:not(#_) .library-settings-open{margin:0!important;width:auto!important;position:static!important;flex:none;translate:none!important}
 html body .page-topbar:not(#_) .app-mark{flex:none;width:30px;height:30px}
 html body .library-page:has(> .page-topbar){padding-top:60px}
 html body .library-page > .media-count{display:block;margin:4px 0 0;font-size:12px}
 :root body.menu-yielding .page-topbar .library-settings-open{opacity:1!important;visibility:visible!important;pointer-events:auto!important;translate:none!important}
-html body .world-page:has(> .page-topbar) .world-search-status{display:none!important}
+.world-page:has(> .page-topbar) .world-search-status{display:none!important}
 
 /* Trip map: the title block right below the status bar, compact; "Bearbeiten" sits in its line. */
 html body .map-page .hero-copy{padding:6px 128px 8px calc(16px + var(--app-safe-left,0px))!important;min-height:44px;box-sizing:border-box}
 html body .map-page .hero-copy h1{font-size:20px!important;line-height:1.15!important;margin:0!important}
 html body .map-page .hero-copy .lede{font-size:12px!important;margin:2px 0 0!important;max-height:3.2em;overflow:hidden}
-html body .map-page .hero-copy .eyebrow{display:none!important}
-html body .trip-edit-open{top:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 8px)!important}
+.map-page .hero-copy .eyebrow{display:none!important}
+.trip-edit-open{top:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 8px)!important}
 
 /* Station circles: white with a dark number, fine dark edge and shadow; orange only for start and the chosen one. */
-html body .route-station-marker:not(.marker-photo) .station-symbol{background:#fffaf0!important;color:#26473e!important;border:1px solid rgba(20,30,25,.55)!important;box-shadow:0 2px 6px rgba(0,0,0,.45)!important}
-html body .route-station-marker.station-first:not(.marker-photo) .station-symbol{border:3px solid #f2a052!important;box-shadow:0 0 0 1px rgba(20,30,25,.45),0 2px 6px rgba(0,0,0,.45)!important}
-html body .route-station-marker.station-last:not(.marker-photo) .station-symbol{border:3px solid #26473e!important}
-html body .route-station-marker.station-active:not(.marker-photo) .station-symbol{background:#f2a052!important;color:#2b241f!important;border:3px solid #fffaf0!important;outline:0!important}
-html body .world-stop-marker{background:#fffaf0!important;color:#26473e!important;border:1px solid rgba(20,30,25,.55)!important;box-shadow:0 2px 6px rgba(0,0,0,.45)!important}
-html body .world-stop-marker.station-first{border:3px solid #f2a052!important}
+html body .route-station-marker:not(.marker-photo) .station-symbol{background:#ffffff!important;color:#16324a!important;border:1px solid rgba(16,26,34,.55)!important;box-shadow:0 2px 6px rgba(0,0,0,.45)!important}
+html body .route-station-marker.station-first:not(.marker-photo) .station-symbol{border:3px solid #e8743b!important;box-shadow:0 0 0 1px rgba(16,26,34,.45),0 2px 6px rgba(0,0,0,.45)!important}
+html body .route-station-marker.station-last:not(.marker-photo) .station-symbol{border:3px solid #16324a!important}
+html body .route-station-marker.station-active:not(.marker-photo) .station-symbol{background:#e8743b!important;color:#13232e!important;border:3px solid #ffffff!important;outline:0!important}
+html body .world-stop-marker{background:#ffffff!important;color:#16324a!important;border:1px solid rgba(16,26,34,.55)!important;box-shadow:0 2px 6px rgba(0,0,0,.45)!important}
+html body .world-stop-marker.station-first{border:3px solid #e8743b!important}
 
 /* Slideshow: round close top right (0.3.8; before top left), round map button above a full-width bar. */
-html body .media-lightbox.island-slideshow{--slide-map-bottom:calc(64px + var(--bar-bottom-pad))!important}
-html body .media-lightbox.island-slideshow>.media-lightbox-close{right:calc(14px + var(--app-safe-right,0px))!important;left:auto!important;top:calc(10px + var(--app-safe-top,env(safe-area-inset-top,0px)))!important;width:40px!important;min-width:0!important;height:40px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(15,20,18,.55)!important;color:#fff!important;font:400 26px/1 system-ui!important;box-shadow:0 1px 6px rgba(0,0,0,.4)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html body .media-lightbox.island-slideshow>.media-lightbox-close{right:calc(14px + var(--app-safe-right,0px))!important;left:auto!important;top:calc(10px + var(--app-safe-top,env(safe-area-inset-top,0px)))!important;width:40px!important;min-width:0!important;height:40px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(11,18,24,.55)!important;color:#fff!important;font:400 26px/1 system-ui!important;box-shadow:0 1px 6px rgba(0,0,0,.4)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 html body .media-lightbox.island-slideshow>.media-zoom-island{left:auto!important;right:calc(12px + var(--app-safe-right,0px))!important}
-html body .media-lightbox.island-slideshow>.media-playback-island{left:0!important;right:0!important;bottom:0!important;transform:none!important;max-width:none!important;width:auto!important;justify-content:center!important;gap:18px!important;padding:4px calc(16px + var(--app-safe-right,0px)) var(--bar-bottom-pad) calc(16px + var(--app-safe-left,0px))!important;border:0!important;border-top:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;background:rgba(15,20,18,.82)!important}
+html body .media-lightbox.island-slideshow>.media-playback-island{left:0!important;right:0!important;bottom:0!important;transform:none!important;max-width:none!important;width:auto!important;justify-content:center;gap:18px!important;padding:4px calc(16px + var(--app-safe-right,0px)) var(--bar-bottom-pad) calc(16px + var(--app-safe-left,0px))!important;border:0!important;border-top:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;background:rgba(11,18,24,.82)!important}
 html body .media-lightbox.island-slideshow>.media-playback-island>.native-icon-button{width:48px!important;height:52px!important}
-html body .media-lightbox.island-slideshow>.media-status-island{bottom:calc(64px + var(--bar-bottom-pad))!important}
-html body .media-lightbox.island-slideshow>.media-slide-controls{bottom:calc(64px + var(--bar-bottom-pad))!important}
-html body .media-lightbox.island-slideshow:not(.media-map-enabled)>.media-map-tab{right:calc(14px + var(--app-safe-right,0px))!important;width:46px!important;height:46px!important;min-height:0!important;padding:0!important;justify-content:center!important;border:0!important;border-radius:50%!important;background:rgba(15,20,18,.72)!important;box-shadow:0 1px 6px rgba(0,0,0,.4)!important}
-html body .media-lightbox .media-map-tab svg{width:22px;height:22px}
+.media-lightbox.island-slideshow>.media-status-island{bottom:calc(64px + var(--bar-bottom-pad))!important}
+.media-lightbox.island-slideshow>.media-slide-controls{bottom:calc(64px + var(--bar-bottom-pad))!important}
+
 html body .world-page:has(> .page-topbar) :is(.leaflet-top,.apple-map-zoom){top:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 64px)!important}
 html body.native-ios :is(.media-zoom-island,.apple-map-zoom,.leaflet-control-zoom){display:none!important}
-@media(orientation:landscape) and (max-height:500px){html body .media-lightbox.island-slideshow :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){bottom:calc(64px + var(--bar-bottom-pad))!important;height:calc(100dvh - 130px - var(--app-safe-top,0px) - var(--bar-bottom-pad))!important}}
-@media(orientation:landscape) and (max-height:500px){html body .media-lightbox.media-lightbox.island-slideshow.island-slideshow :is(.media-station-intro-map,.media-slide-day-map,.media-slide-day-map.media-slide-day-map-full){bottom:calc(64px + var(--bar-bottom-pad))!important;height:calc(100dvh - 130px - var(--app-safe-top,0px) - var(--bar-bottom-pad))!important}}
+
 html body .media-lightbox.island-slideshow>.media-playback-island label{flex-direction:row!important;align-items:center!important;gap:8px!important;padding-right:0!important}
-html body .media-lightbox.island-slideshow>.media-playback-island .media-photo-duration{min-height:36px!important;padding:4px 8px!important}
-html body .media-lightbox.island-slideshow>.media-status-island{background:rgba(15,20,18,.72)!important;border-color:rgba(255,255,255,.18)!important}
-html body .page-topbar:not(#_) .archive-account-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-html body .leaflet-overlay-pane path[stroke="#fffaf0"]{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.media-lightbox.island-slideshow>.media-playback-island .media-photo-duration{min-height:36px!important;padding:4px 8px!important}
+html body .media-lightbox.island-slideshow>.media-status-island{background:rgba(11,18,24,.72)!important;border-color:rgba(255,255,255,.18)!important}
+.page-topbar:not(#_) .archive-account-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.leaflet-overlay-pane path[stroke="#fffaf0"]{filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 html body.menu-yielding:not(:has(.trip-edit-open)):has(.page-topbar) .menu-yield-tab{display:none!important}
-html body .media-lightbox.island-slideshow figure>figcaption{display:none!important}
+.media-lightbox.island-slideshow figure>figcaption{display:none!important}
 /* Slideshow state shown by the seconds display itself: green while running, red while paused; no separate dot. */
-html body .media-lightbox.island-slideshow>.media-status-island{display:none!important}
-html body .media-lightbox.island-slideshow:has(.media-status-island [data-playing="true"]) .media-playback-island :is(.media-photo-duration,.media-duration-icon){color:#6fd08c!important;border-color:#6fd08c!important}
-html body .media-lightbox.island-slideshow:has(.media-status-island [data-playing="false"]) .media-playback-island :is(.media-photo-duration,.media-duration-icon){color:#ff6b5e!important;border-color:#ff6b5e!important}
+.media-lightbox.island-slideshow>.media-status-island{display:none!important}
+.media-lightbox.island-slideshow:has(.media-status-island [data-playing="true"]) .media-playback-island :is(.media-photo-duration,.media-duration-icon){color:#75cab9!important;border-color:#75cab9!important}
+.media-lightbox.island-slideshow:has(.media-status-island [data-playing="false"]) .media-playback-island :is(.media-photo-duration,.media-duration-icon){color:#ff6b5e!important;border-color:#ff6b5e!important}
 /* Fixed header lines also on the trip overview with the days and on the settings page. */
 html body .trip-topbar:not(#_){padding-right:calc(128px + var(--app-safe-right,0px))!important}
-html body .trip-topbar:not(#_) .eyebrow{display:none!important}
-html body .trip-topbar:not(#_) :is(.overview-description,.overview-participants){margin:0!important;font-size:12px!important;line-height:1.35!important;color:#5b4636;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html body .trip-topbar:not(#_) .overview-description:empty{display:none}
+.trip-topbar:not(#_) .eyebrow{display:none!important}
+html body .trip-topbar:not(#_) :is(.overview-description,.overview-participants){margin:0!important;font-size:12px!important;line-height:1.35!important;color:var(--brand-ink,#16324a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trip-topbar:not(#_) .overview-description:empty{display:none}
 html body #app > :has(> .trip-topbar){padding-top:72px!important}
 html body .native-settings:has(> .settings-topbar){padding-top:52px!important}
-html body .settings-topbar:not(#_) .page-topbar-back{flex:none;width:36px;height:36px;min-height:0;padding:0;border:1px solid #e2c59c;border-radius:50%;background:#fffaf0;color:#26473e;font:600 22px/1 system-ui;margin:0}
+
 html body .native-settings .settings-intro{margin:4px 0 8px;font-size:13px}
-html body .trip-topbar:not(#_){border:0!important;border-radius:0!important;box-shadow:0 1px 0 #e2c59c!important;max-width:none!important;width:auto!important}
+.trip-topbar:not(#_){border:0!important;border-radius:0!important;box-shadow:0 1px 0 #acc3d2!important;max-width:none!important;width:auto!important}
 /* Slideshow text fields: see-through so the photo underneath stays visible; text shadow keeps it readable. */
-html body .media-lightbox:not(#_) :is(.media-slide-story:not(.media-slide-end),.media-day-date){background:rgba(20,38,33,.42)!important;border-color:rgba(255,255,255,.22)!important;box-shadow:0 4px 18px rgba(0,0,0,.18)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-html body .media-lightbox:not(#_) :is(.media-slide-story:not(.media-slide-end),.media-day-date) :is(h2,p,span,strong,.media-slide-story-copy,.day-weather-values){color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.45)}
-html body .media-lightbox:not(#_) .media-station-intro .media-slide-story-copy{box-shadow:none!important}
+html body .media-lightbox:not(#_) :is(.media-slide-story:not(.media-slide-end),.media-day-date){background:rgba(19,30,39,.42)!important;border-color:rgba(255,255,255,.22)!important;box-shadow:0 4px 18px rgba(0,0,0,.18)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.media-lightbox:not(#_) :is(.media-slide-story:not(.media-slide-end),.media-day-date) :is(h2,p,span,strong,.media-slide-story-copy,.day-weather-values){color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.45)}
+
 /* Share = invite sheet (e-mail address, then personal link for Signal/WhatsApp). */
-html body .share-sheet:not(#_){width:min(440px,calc(100vw - 32px));box-sizing:border-box;margin:auto;padding:20px 20px 14px;border:1px solid #e2c59c;border-radius:18px;background:#fffaf0;color:#2b241f;box-shadow:0 18px 50px rgba(0,0,0,.28);font:15px/1.45 var(--font-body,system-ui),sans-serif}
-html body .share-sheet::backdrop{background:rgba(15,20,18,.45)}
-html body .share-sheet:not(#_) h2{margin:0;font-size:20px;color:#26473e}
-html body .share-sheet:not(#_) .share-sheet-trip{margin:2px 0 14px;font-size:13px;color:#5b4636}
+html body .share-sheet:not(#_){width:min(440px,calc(100vw - 32px));box-sizing:border-box;margin:auto;padding:20px 20px 14px;border:1px solid #acc3d2;border-radius:18px;background:var(--surface,#ffffff);color:var(--ink,#13232e);box-shadow:0 18px 50px rgba(0,0,0,.28);font:15px/1.45 var(--font-body,system-ui),sans-serif}
+.share-sheet::backdrop{background:rgba(11,18,24,.45)}
+html body .share-sheet:not(#_) h2{margin:0;font-size:20px;color:var(--brand-ink,#16324a)}
+html body .share-sheet:not(#_) .share-sheet-trip{margin:2px 0 14px;font-size:13px;color:var(--brand-ink,#16324a)}
 html body .share-sheet:not(#_) form{display:flex;flex-direction:column;gap:10px;margin:0}
 html body .share-sheet:not(#_) label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
-html body .share-sheet:not(#_) input[type=email]{font:16px/1.3 system-ui,sans-serif;padding:10px 12px;border:1px solid #d9b98f;border-radius:10px;background:#fff;color:#2b241f}
-html body .share-sheet:not(#_) .hint{margin:0;font-size:12.5px;color:#5b4636}
-html body .share-sheet:not(#_) .primary{width:100%;min-height:44px;border:0;border-radius:999px;background:var(--action,#b8573f);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+html body .share-sheet:not(#_) input[type=email]{font:16px/1.3 system-ui,sans-serif;padding:10px 12px;border:1px solid #d86131;border-radius:10px;background:var(--surface,#fff);color:var(--ink,#13232e)}
+html body .share-sheet:not(#_) .hint{margin:0;font-size:12.5px;color:var(--brand-ink,#16324a)}
+html body .share-sheet:not(#_) .primary{width:100%;min-height:44px;border:0;border-radius:999px;background:var(--action,#c94f26);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
 html body .share-sheet:not(#_) .primary:disabled{opacity:.6}
-html body .share-sheet:not(#_) .edit-link{display:block;width:100%;margin-top:8px;padding:8px;border:0;background:none;color:var(--action,#b8573f);font-weight:600;font-size:14px;cursor:pointer}
+html body .share-sheet:not(#_) .edit-link{display:block;width:100%;margin-top:8px;padding:8px;border:0;background:none;color:var(--action,#c94f26);font-weight:600;font-size:14px;cursor:pointer}
 html body .share-sheet:not(#_) .share-sheet-ready{display:flex;flex-direction:column;gap:6px}
-html body .share-sheet:not(#_) .share-sheet-ready[hidden]{display:none}
-html body .share-sheet:not(#_) .share-sheet-done{margin:0 0 6px;font-weight:600;color:#26473e;overflow-wrap:anywhere}
-html body .share-sheet:not(#_) .native-form-status:empty{display:none}
-html body .share-sheet:not(#_) :is(form,.edit-link)[hidden]{display:none!important}
+.share-sheet:not(#_) .share-sheet-ready[hidden]{display:none}
+html body .share-sheet:not(#_) .share-sheet-done{margin:0 0 6px;font-weight:600;color:var(--brand-ink,#16324a);overflow-wrap:anywhere}
+.share-sheet:not(#_) .native-form-status:empty{display:none}
+.share-sheet:not(#_) :is(form,.edit-link)[hidden]{display:none!important}
 /* Slideshow (app, website): the station map sits directly on the bottom bar in portrait (full width, the photo moves up)
    and at the left edge without margin in landscape (the photo moves right). The map switch is in the bar. */
-html body .media-lightbox.island-slideshow.island-slideshow:not(#_){--slide-map-h:min(38dvh,340px);--slide-map-w:min(44vw,520px)}
-html body .media-lightbox.island-slideshow.island-slideshow:not(#_) .media-station-intro-map{position:absolute!important;left:0!important;right:0!important;top:auto!important;bottom:var(--slide-bar-space,72px)!important;width:auto!important;height:var(--slide-map-h)!important;aspect-ratio:auto!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;box-sizing:border-box!important;margin:0!important;transform:none!important;translate:none!important;border:0!important;border-radius:0!important;box-shadow:none!important}
-html body .media-lightbox.island-slideshow.has-slide-map:not(#_) .media-slide-viewport{inset:0 0 calc(var(--slide-bar-space,72px) + var(--slide-map-h)) 0!important;width:auto!important;height:auto!important}
-@media (orientation:landscape){
- html body .media-lightbox.island-slideshow.island-slideshow:not(#_) .media-station-intro-map{top:0!important;right:auto!important;width:var(--slide-map-w)!important;height:auto!important}
- html body .media-lightbox.island-slideshow.has-slide-map:not(#_) .media-slide-viewport{inset:0 0 var(--slide-bar-space,72px) var(--slide-map-w)!important}
-}
-html body .media-lightbox.island-slideshow:not(#_) :is(.media-map-tab,.media-map-fold){display:none!important}
-html body .media-lightbox.island-slideshow>.media-playback-island>.media-map-toggle[aria-pressed=true]{color:#6fd08c!important}
+.media-lightbox.island-slideshow.island-slideshow{--slide-map-h:min(38dvh,340px);--slide-map-w:min(44vw,520px)}
+
+.media-lightbox.island-slideshow>.media-playback-island>.media-map-toggle[aria-pressed=true]{color:#75cab9!important}
 html body .media-lightbox.island-slideshow>.media-playback-island>.media-map-toggle:not(#_){width:48px!important;height:52px!important;min-width:44px!important;padding:0!important;border:0!important;border-radius:14px!important;background:transparent!important;display:inline-flex!important;align-items:center;justify-content:center}
-/* Website: in landscape the slideshow map is at the right edge (the app keeps it on the left). */
-@media (orientation:landscape){
- html body.journey-web .media-lightbox.island-slideshow.island-slideshow:not(#_) .media-station-intro-map{left:auto!important;right:0!important}
- html body.journey-web .media-lightbox.island-slideshow.has-slide-map:not(#_) .media-slide-viewport{inset:0 var(--slide-map-w) var(--slide-bar-space,72px) 0!important}
-}
-@media (orientation:landscape){
- html body.journey-web .media-lightbox.island-slideshow.has-slide-map:not(#_)>:is(.media-zoom-island,.media-lightbox-nav.next){right:calc(var(--slide-map-w) + 14px)!important;left:auto!important}
-}
-@media (orientation:landscape){
- html body.journey-web .media-lightbox.island-slideshow.has-slide-map:not(#_) .media-day-date{left:calc((100% - var(--slide-map-w)) / 2)!important;max-width:calc(100% - var(--slide-map-w) - 216px)!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-}
-/* Website day overview with text: in landscape the day map fills the right edge down to the bar, the text sits left of it. */
-@media (orientation:landscape){
- html body.journey-web .media-lightbox.island-slideshow.has-day-map:not(#_) .media-slide-day-map:not(.media-slide-day-map-full){position:absolute!important;top:0!important;right:0!important;left:auto!important;bottom:var(--slide-bar-space,72px)!important;width:var(--slide-map-w)!important;height:auto!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;transform:none!important;translate:none!important;border:0!important;border-radius:0!important;box-shadow:none!important}
- html body.journey-web .media-lightbox.island-slideshow.has-day-map:not(#_) .media-slide-day{position:absolute!important;top:50%!important;bottom:auto!important;left:calc((100% - var(--slide-map-w)) / 2)!important;right:auto!important;width:min(560px,calc(100% - var(--slide-map-w) - 160px))!important;max-width:none!important;margin:0!important;transform:translate(-50%,calc(-50% - var(--slide-bar-space,72px) / 2))!important;translate:none!important}
- html body.journey-web .media-lightbox.island-slideshow.has-day-map:not(#_)>:is(.media-zoom-island,.media-lightbox-nav.next){right:calc(var(--slide-map-w) + 14px)!important;left:auto!important}
-}
+
 /* Seven menu entries on a narrow phone (world map with zoom): slightly smaller captions so "Einstellungen" fits. */
-@media (max-width:430px){html body :is(.journey-nav,.native-journey-nav):has(> :nth-child(7)):not(#_) .menu-caption{font-size:9px!important}}
+@media (max-width:430px){:is(.journey-nav,.native-journey-nav):has(> :nth-child(7)):not(#_) .menu-caption{font-size:9px!important}}
 /* 0.3.8: on wide screens with a mouse (Windows app, web on the desktop) the bottom menu keeps the full-width bar,
    but its buttons sit together in the centre like in the slideshow instead of being spread over the whole width. */
 @media (pointer:fine) and (min-width:700px){
-html body:not(.native-ios) :is(.native-journey-nav,.journey-nav):not(#_):not(#__){display:flex!important;justify-content:center!important;align-items:stretch!important;gap:18px!important}
+html body:not(.native-ios) :is(.native-journey-nav,.journey-nav):not(#_):not(#__){display:flex!important;justify-content:center;align-items:stretch!important;gap:18px!important}
 html body:not(.native-ios) :is(.native-journey-nav,.journey-nav):not(#_):not(#__)>:is(button,.journey-action,.journey-more,.native-journey-more){flex:0 0 auto!important;width:auto!important;min-width:56px!important;padding:2px 8px!important;border-radius:14px!important}
 }
-/* 0.3.8: slideshow close button top right again; on the website in landscape it sits left of the map at the right edge. */
-@media (orientation:landscape){
- html body.journey-web .media-lightbox.island-slideshow:is(.has-slide-map,.has-day-map):not(#_)>.media-lightbox-close{right:calc(var(--slide-map-w) + 14px)!important;left:auto!important}
-}
+
 /* 0.3.8: stations on the maps are plain dots without an edge, a little darker than their connecting line
    (--station-dot per trip on the world map); start and the chosen station orange; START / ZIEL labels stay. */
-html body .route-station-marker.marker-dot:not(#_) .station-symbol{width:12px!important;height:12px!important;background:var(--station-dot,#d6c29c)!important;border:0!important;outline:0!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important;font-size:0!important;color:transparent!important}
-html body .route-station-marker.marker-dot.station-first:not(#_) .station-symbol{background:#f2a052!important}
-html body .route-station-marker.marker-dot.station-active:not(#_):not(#__) .station-symbol{background:#f2a052!important;box-shadow:0 0 0 3px rgba(255,250,240,.85),0 1px 4px rgba(0,0,0,.6)!important}
-html body .world-stop-marker:not(#_){width:12px!important;height:12px!important;background:#d6c29c!important;border:0!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important}
+html body .route-station-marker.marker-dot:not(#_) .station-symbol{width:12px!important;height:12px!important;background:var(--station-dot,#a9bdc9)!important;border:0!important;outline:0!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important;font-size:0!important;color:transparent!important}
+.route-station-marker.marker-dot.station-first:not(#_) .station-symbol{background:#e8743b!important}
+html body .route-station-marker.marker-dot.station-active:not(#_):not(#__) .station-symbol{background:#e8743b!important;box-shadow:0 0 0 3px rgba(245,248,250,.85),0 1px 4px rgba(0,0,0,.6)!important}
+.world-stop-marker:not(#_){width:12px!important;height:12px!important;background:#a9bdc9!important;border:0!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important}
 /* 0.3.8: lower bottom menu. Phones keep the captions with tighter spacing; on wide screens with a mouse
    (Windows app, website on the desktop) only the symbols, the name shows as tooltip (title) and stays as aria-label. */
 :root{--bar-height:calc(49px + var(--bar-bottom-pad))}
 /* 0.4.3: 44 px touch targets (Apple minimum) instead of 43 px; the bar grows by the same 1 px. */
-html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__)>:is(button,.journey-action,.journey-more,.native-journey-more){height:44px!important;min-height:44px!important}
+:is(.native-journey-nav,.journey-nav):not(#_):not(#__)>:is(button,.journey-action,.journey-more,.native-journey-more){height:44px!important;min-height:44px!important}
 html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__) :is(.native-icon-button,.journey-action){gap:1px!important}
-html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__) svg{width:22px!important;height:22px!important}
+:is(.native-journey-nav,.journey-nav):not(#_):not(#__) svg{width:22px!important;height:22px!important}
 @media (pointer:fine) and (min-width:700px){
  :root{--bar-height:calc(41px + var(--bar-bottom-pad))} /* 0.4.3: +1 px for the top border */
- html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__) .menu-caption{display:none!important}
- html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__)>:is(button,.journey-action,.journey-more,.native-journey-more){height:36px!important;min-height:36px!important;min-width:48px!important}
+ :is(.native-journey-nav,.journey-nav):not(#_):not(#__) .menu-caption{display:none!important}
+ :is(.native-journey-nav,.journey-nav):not(#_):not(#__)>:is(button,.journey-action,.journey-more,.native-journey-more){height:36px!important;min-height:36px!important;min-width:48px!important}
 }
 /* 0.3.8: settings in areas that open like a drop-down (app and website): a row with title, status line and arrow;
    inside, the cards lose their own frame and the headings get smaller so an opened area stays compact. */
-html body .settings-area{margin:0 0 10px;border:1px solid #e2c59c;border-radius:14px;background:#fffaf0;overflow:hidden}
-html body .settings-area>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;cursor:pointer;list-style:none;color:#26473e}
-html body .settings-area>summary::-webkit-details-marker{display:none}
-html body .settings-area>summary::after{content:"";flex:none;width:9px;height:9px;margin-left:auto;border-right:2px solid #8a7259;border-bottom:2px solid #8a7259;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s ease}
-html body .settings-area[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
-html body .settings-area>summary:focus-visible{outline:3px solid #f2a052;outline-offset:-3px}
+html body .settings-area{margin:0 0 10px;border:1px solid #acc3d2;border-radius:14px;background:var(--surface,#ffffff);overflow:hidden}
+html body .settings-area>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;cursor:pointer;list-style:none;color:var(--brand-ink,#16324a)}
+.settings-area>summary::-webkit-details-marker{display:none}
+.settings-area>summary::after{content:"";flex:none;width:9px;height:9px;margin-left:auto;border-right:2px solid #64757f;border-bottom:2px solid #64757f;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s ease}
+.settings-area[open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
+.settings-area>summary:focus-visible{outline:3px solid #e8743b;outline-offset:-3px}
 html body .settings-area-text{display:flex;flex-direction:column;gap:2px;min-width:0}
 html body .settings-area-title{font:600 17px/1.25 var(--font-display,"Playfair Display",serif)}
-html body .settings-area-status{font-size:13px;line-height:1.3;color:#6b5a48;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body .settings-area-status{font-size:13px;line-height:1.3;color:#505c63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body .settings-area-status:empty{display:none}
-html body .settings-area[open]>summary{border-bottom:1px solid #ecd9bb}
+html body .settings-area[open]>summary{border-bottom:1px solid #c6d7e1}
 html body .settings-area>:not(summary):not(#_){margin:0!important;padding:14px 16px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;max-width:none!important;width:auto!important}
-html body .settings-area>:not(summary)+:not(summary){border-top:1px solid #f0e2c9!important}
-html body .settings-area>:not(summary) h2{font-size:17px!important;margin:0 0 6px!important}
-html body .settings-area>:not(summary) h3{font-size:14px!important;margin:12px 0 6px!important}
+.settings-area>:not(summary)+:not(summary){border-top:1px solid #d2dfe7!important}
+.settings-area>:not(summary) h2{font-size:17px!important;margin:0 0 6px!important}
+.settings-area>:not(summary) h3{font-size:14px!important;margin:12px 0 6px!important}
 html body .settings-area .hint{font-size:13px}
 /* 0.3.9: a station without text only carries the map (now at the side or on the bar). Its empty panel must not
    show as a dark strip with a second title under the date line; the map inside stays visible and usable. */
-html body .media-lightbox:not(#_):not(#__) .media-slide-story.media-station-map-only{background:transparent!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;pointer-events:none!important}
-html body .media-lightbox:not(#_):not(#__) .media-slide-story.media-station-map-only>:not(.media-station-intro-map){display:none!important}
-html body .media-lightbox:not(#_):not(#__) .media-slide-story.media-station-map-only .media-station-intro-map{pointer-events:auto!important}
+
 /* 0.4: active editing in the bottom menu is red (orange stays for start and chosen stations). */
-html body :is(.native-journey-nav,.journey-nav):not(#_):not(#__) [aria-pressed=true]{color:#ff5c52!important}
+:is(.native-journey-nav,.journey-nav):not(#_):not(#__) [aria-pressed=true]{color:#ff5c52!important}
 /* 0.4: numbered stations in between dots and photos: a small dot in the trip colour with a white number. */
-html body .route-station-marker.marker-number:not(#_):not(#__) .station-symbol{background:var(--station-dot,#9c8a6a)!important;color:#fff!important;border:0!important;outline:0!important;border-radius:11px!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important;font:700 11px/1 var(--font-body,system-ui),sans-serif!important;text-shadow:0 1px 2px rgba(0,0,0,.55)}
-html body .route-station-marker.marker-number.station-first:not(#_):not(#__) .station-symbol{background:#f2a052!important;color:#1d1a16!important;text-shadow:none}
-html body .route-station-marker.marker-number.station-active:not(#_):not(#__) .station-symbol{background:#f2a052!important;color:#1d1a16!important;text-shadow:none;box-shadow:0 0 0 3px rgba(255,250,240,.85),0 1px 4px rgba(0,0,0,.6)!important}
+html body .route-station-marker.marker-number:not(#_):not(#__) .station-symbol{background:var(--station-dot,#758691)!important;color:#fff!important;border:0!important;outline:0!important;border-radius:11px!important;box-shadow:0 1px 3px rgba(0,0,0,.6)!important;font:700 11px/1 var(--font-body,system-ui),sans-serif!important;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+html body .route-station-marker.marker-number.station-first:not(#_):not(#__) .station-symbol{background:#e8743b!important;color:#181a1b!important;text-shadow:none}
+html body .route-station-marker.marker-number.station-active:not(#_):not(#__) .station-symbol{background:#e8743b!important;color:#181a1b!important;text-shadow:none;box-shadow:0 0 0 3px rgba(245,248,250,.85),0 1px 4px rgba(0,0,0,.6)!important}
 /* 0.4.3: the close button (×) is back at the top right and always visible (also while the bar is hidden), like in Photos;
    the glass windows keep clear of it. */
 html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-lightbox-close{display:grid!important;place-items:center;visibility:visible!important;pointer-events:auto!important;z-index:14!important;position:absolute!important}
-html body .media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass-stack{right:calc(66px + var(--app-safe-right,0px))}
-/* 0.4.2: glass windows in the slideshow (station text, day map) slide in from the top; photos stay in the middle. */
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-stack{position:absolute;z-index:6;top:calc(12px + var(--app-safe-top,env(safe-area-inset-top,0px)));left:calc(12px + var(--app-safe-left,0px));right:calc(12px + var(--app-safe-right,0px));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px;pointer-events:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass{position:relative;pointer-events:auto;margin:0;padding:0;border-radius:22px;background:rgba(24,36,32,.58);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 12px 30px rgba(0,0,0,.28);overflow:hidden;touch-action:none;color:#f1ece2;will-change:transform,height}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass.media-glass-animate{transition:height .38s cubic-bezier(.2,.8,.2,1),transform .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease,margin-bottom .38s cubic-bezier(.2,.8,.2,1)}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass.media-glass-gone{pointer-events:none;box-shadow:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-inner{padding:14px 18px 30px}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-eyebrow{margin:0;font:600 12px/1.4 var(--font-body),sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#9fd8c0;text-shadow:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass h2{margin:2px 0 0;font:500 22px/1.2 var(--font-heading),serif;color:#f1ece2;text-wrap:balance;text-shadow:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-text{margin:10px 0 0;font:15px/1.5 var(--font-body),sans-serif;color:#f1ece2;white-space:pre-line;text-shadow:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-metrics{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font:13px/1.4 var(--font-body),sans-serif;color:#c3cbc6;font-variant-numeric:tabular-nums}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass .day-weather-values{margin-top:8px;color:#f1ece2;background:none;border:0;box-shadow:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass .day-weather-values *{color:#f1ece2!important;text-shadow:none!important}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-grip{position:absolute;left:0;right:0;bottom:0;height:16px;display:grid;place-items:center;cursor:grab}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-grip::before{content:"";width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.42)}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-title{margin:0;padding:0 0 8px;font:600 12px/1.4 var(--font-body),sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#9fd8c0;cursor:grab}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass:has(.media-glass-map) .media-glass-inner{box-sizing:border-box;padding:10px 10px 22px;height:100%;display:flex;flex-direction:column}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-title{padding-left:6px}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-map{position:relative;inset:auto;flex:1 1 auto;width:100%;height:auto;min-height:0;margin:0;border-radius:14px;overflow:hidden;z-index:auto}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull{position:absolute!important;z-index:6!important;top:calc(4px + var(--app-safe-top,env(safe-area-inset-top,0px)))!important;left:50%!important;transform:translateX(-50%)!important;width:64px!important;min-width:0!important;height:26px!important;min-height:0!important;padding:0!important;border-radius:999px!important;background:rgba(24,36,32,.5)!important;border:1px solid rgba(255,255,255,.22)!important;-webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;display:grid!important;place-items:center!important;touch-action:none!important;cursor:grab!important;box-shadow:0 4px 14px rgba(0,0,0,.25)!important;outline-offset:2px}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull::before{content:""!important;display:block!important;width:38px!important;height:5px!important;border-radius:3px!important;background:rgba(255,255,255,.7)!important}
-@media (prefers-reduced-motion:reduce){html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass.media-glass-animate{transition:none}}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull[hidden]{display:none!important}
+/* Slideshow text and day map (0.7.1, replaces the glass windows of 0.4.2): the text lies on the photo like a
+   subtitle - no box, a soft shade from the top edge behind it - so the slideshow can keep running while it is
+   read; the day map floats without a frame. app.js only sets the revealed height (--glass-reveal, --glass-half;
+   --glass-text-reveal on the dialog for the shade); height, slide and fade follow from it here. */
+.media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass-stack{right:calc(66px + var(--app-safe-right,0px))}
+.media-lightbox.island-slideshow:not(#_) .media-glass-stack{position:absolute;z-index:6;top:calc(12px + var(--app-safe-top,env(safe-area-inset-top,0px)));left:calc(12px + var(--app-safe-left,0px));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.media-lightbox.island-slideshow:not(#_) .media-glass-shade{position:absolute;z-index:5;left:0;right:0;top:0;height:calc(var(--app-safe-top,env(safe-area-inset-top,0px)) + 100px + var(--glass-text-reveal,0) * 1px);background:linear-gradient(to bottom,rgba(6,9,12,.66) 0,rgba(6,9,12,.5) 62%,rgba(6,9,12,0) 100%);-webkit-backdrop-filter:blur(5px) saturate(.85);backdrop-filter:blur(5px) saturate(.85);-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 72%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 72%,transparent 100%);opacity:clamp(0,calc(var(--glass-text-reveal,0) / 40),1);pointer-events:none;transition:opacity .3s ease,height .38s cubic-bezier(.2,.8,.2,1)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass{position:relative;pointer-events:auto;margin:0;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;overflow:hidden;touch-action:none;color:#f2f6f8;will-change:transform,height;
+ height:calc(max(var(--glass-reveal,0),var(--glass-half,0)) * 1px);
+ transform:translateY(calc(min(0,var(--glass-reveal,0) - var(--glass-half,0)) * 1px - 24px * clamp(0,var(--glass-half,0) - var(--glass-reveal,0),1)));
+ opacity:clamp(0,calc(var(--glass-reveal,0) / var(--glass-half,1)),1);
+ margin-bottom:calc(min(0,var(--glass-reveal,0) - var(--glass-half,0)) * 1px - 10px * clamp(0,var(--glass-half,0) - var(--glass-reveal,0),1))}
+.media-lightbox.island-slideshow .media-glass.media-glass-animate{transition:height .38s cubic-bezier(.2,.8,.2,1),transform .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease,margin-bottom .38s cubic-bezier(.2,.8,.2,1)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass.media-glass-gone{pointer-events:none}
+.media-lightbox.island-slideshow:not(#_) .media-glass-inner{padding:6px 6px 26px}
+.media-lightbox.island-slideshow:not(#_):not(#__) :is(.media-glass-eyebrow,.media-glass-title){margin:0;font:600 12px/1.4 var(--font-body),sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#c6eae3;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.5)}
+html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass h2{margin:2px 0 0;font:500 23px/1.2 var(--font-heading),serif;color:#f2f6f8;text-wrap:balance;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 16px rgba(0,0,0,.5)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-number{margin:2px 0 0;font:500 12.5px/1.4 var(--font-body),sans-serif;letter-spacing:.03em;color:#dadfe2;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 8px rgba(0,0,0,.5)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-text{margin:8px 0 0;font:500 15.5px/1.5 var(--font-body),sans-serif;color:#f2f6f8;white-space:pre-line;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.55)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-metrics{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font:500 13px/1.4 var(--font-body),sans-serif;color:#dadfe2;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass .day-weather-values{margin-top:6px;color:#f2f6f8;background:none;border:0;box-shadow:none}
+html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass .day-weather-values *{color:#f2f6f8!important;text-shadow:0 1px 2px rgba(0,0,0,.85)!important}
+.media-lightbox.island-slideshow:not(#_) .media-glass-grip{position:absolute;left:0;right:0;bottom:0;height:16px;display:grid;place-items:center;cursor:grab}
+.media-lightbox.island-slideshow:not(#_) .media-glass-grip::before{content:"";width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.6);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+/* Day map: no frame, rounded, a little see-through; fully opaque while touched or used. */
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-title{padding:0 0 6px 14px;cursor:grab}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass:has(.media-glass-map) .media-glass-inner{box-sizing:border-box;padding:0 18px 24px;height:100%;display:flex;flex-direction:column}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-map{position:relative;inset:auto;flex:1 1 auto;width:100%;height:auto;min-height:0;margin:0;border:0;border-radius:16px;overflow:hidden;z-index:auto;box-shadow:0 4px 12px rgba(0,0,0,.28);opacity:.86;transition:opacity .25s ease}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-map:is(:hover,:focus-within,:active,.apple-map-touched){opacity:1}
+/* 0.7.1: the day map stays in the bottom right corner, the same place every day: above the bar while it is shown
+   (and above the video bar), near the edge while the bar is gone. It fades and slides up a little when it opens. */
+.media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass.media-glass-corner{position:absolute;z-index:6;right:calc(12px + var(--app-safe-right,0px));bottom:calc(var(--slide-bar-space,96px) + 10px);width:min(300px,calc(50% - 18px));height:min(240px,38vh);margin:0;
+ transform:translateY(calc((1 - var(--glass-reveal,0) / 320) * 40px));opacity:clamp(0,calc(var(--glass-reveal,0) / 136),1);transition:bottom .3s ease}
+.media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass.media-glass-corner.media-glass-animate{transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .3s ease,bottom .3s ease}
+.media-lightbox.island-slideshow:not(.controls-hidden):has(>.media-video-strip:not([hidden])):not(#_):not(#__):not(#___) .media-glass.media-glass-corner{bottom:calc(var(--slide-bar-space,96px) + 78px)}
+.media-lightbox.island-slideshow.controls-hidden:not(#_):not(#__):not(#___) .media-glass.media-glass-corner{bottom:calc(12px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)))}
+.media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass-corner .media-glass-inner{padding:0}
+.media-lightbox.island-slideshow:not(#_):not(#__):not(#___) .media-glass-corner .media-glass-title{padding:0 0 4px 4px}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-corner .media-glass-grip{display:none}
+html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull{position:absolute!important;z-index:6!important;top:calc(4px + var(--app-safe-top,env(safe-area-inset-top,0px)))!important;left:50%!important;transform:translateX(-50%)!important;width:64px!important;min-width:0!important;height:26px!important;min-height:0!important;padding:0!important;border-radius:999px!important;background:rgba(20,31,41,.5)!important;border:1px solid rgba(255,255,255,.22)!important;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:grid!important;place-items:center;touch-action:none!important;cursor:grab!important;box-shadow:0 4px 14px rgba(0,0,0,.25)!important;outline-offset:2px}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull::before{content:"";display:block!important;width:38px!important;height:5px!important;border-radius:3px!important;background:rgba(255,255,255,.7)!important}
+@media (prefers-reduced-motion:reduce){.media-lightbox.island-slideshow .media-glass.media-glass-animate{transition:none}}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-glass-pull[hidden]{display:none!important}
 /* 0.4.2: the slideshow bar slides away after 5 s while the show runs; a tap on the photo brings it back. */
-html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-playback-island{transition:opacity .3s ease,transform .3s ease}
-html body .media-lightbox.island-slideshow.controls-hidden:not(#_):not(#__)>.media-playback-island{opacity:0;transform:translateY(24px);pointer-events:none}
-@media (prefers-reduced-motion:reduce){html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-playback-island{transition:none}}
+.media-lightbox.island-slideshow:not(#_)>.media-playback-island{transition:opacity .3s ease,transform .3s ease}
+.media-lightbox.island-slideshow.controls-hidden:not(#_)>.media-playback-island{opacity:0;transform:translateY(24px);pointer-events:none}
+@media (prefers-reduced-motion:reduce){.media-lightbox.island-slideshow:not(#_)>.media-playback-island{transition:none}}
 /* 0.4.2: own video bar above the glass bar (time, slider, length, sound); it comes and goes with the glass bar. */
-html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--slide-bar-space,96px) + 10px);width:min(560px,calc(100% - 24px - var(--app-safe-left,0px) - var(--app-safe-right,0px)));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:18px;background:rgba(24,36,32,.6);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);color:#f1ece2;transition:opacity .3s ease,transform .3s ease}
-html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip[hidden]{display:none!important}
-html body .media-lightbox.island-slideshow.controls-hidden:not(#_):not(#__)>.media-video-strip{opacity:0;transform:translate(-50%,24px);pointer-events:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-video-time{flex:none;min-width:34px;font:600 12px/1 var(--font-body),sans-serif;font-variant-numeric:tabular-nums;text-align:center;color:#f1ece2}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-video-strip input[type=range]{flex:1 1 auto;min-width:0;width:auto;height:28px;margin:0;padding:0;background:transparent;border:0;accent-color:#9fd8c0;touch-action:none}
-html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-video-sound{flex:none;width:36px!important;min-width:0!important;height:36px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.1)!important;color:#f1ece2!important;display:grid;place-items:center;box-shadow:none!important}
-@media (prefers-reduced-motion:reduce){html body .media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip{transition:none}}
+.media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--slide-bar-space,96px) + 10px);width:min(560px,calc(100% - 24px - var(--app-safe-left,0px) - var(--app-safe-right,0px)));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-radius:18px;background:rgba(20,31,41,.6);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);color:#e5eaee;transition:opacity .3s ease,transform .3s ease}
+.media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip[hidden]{display:none!important}
+.media-lightbox.island-slideshow.controls-hidden:not(#_):not(#__)>.media-video-strip{opacity:0;transform:translate(-50%,24px);pointer-events:none}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-video-time{flex:none;min-width:34px;font:600 12px/1 var(--font-body),sans-serif;font-variant-numeric:tabular-nums;text-align:center;color:#e5eaee}
+.media-lightbox.island-slideshow:not(#_):not(#__) .media-video-strip input[type=range]{flex:1 1 auto;min-width:0;width:auto;height:28px;margin:0;padding:0;background:transparent;border:0;accent-color:#9fd8cd;touch-action:none}
+html body .media-lightbox.island-slideshow:not(#_):not(#__) .media-video-sound{flex:none;width:36px!important;min-width:0!important;height:36px!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;background:rgba(255,255,255,.1)!important;color:#e5eaee!important;display:grid;place-items:center;box-shadow:none!important}
+@media (prefers-reduced-motion:reduce){.media-lightbox.island-slideshow:not(#_):not(#__)>.media-video-strip{transition:none}}
 /* Automatic saving of text fields in edit mode: a short confirmation next to the field instead of a save button. */
-html body .auto-save-mark{display:block;min-height:1.4em;margin:.1rem 0 .3rem;text-align:right;font-size:13px;line-height:1.4em;color:var(--muted,#8b7765)}
-html body .auto-save-mark[data-state=saved]{color:#2f7d4f;font-size:20px;font-weight:700;animation:auto-save-tick 2s ease-out forwards}
+html body .auto-save-mark{display:block;min-height:1.4em;margin:.1rem 0 .3rem;text-align:right;font-size:13px;line-height:1.4em;color:var(--muted,#5e7480)}
+html body .auto-save-mark[data-state=saved]{color:#2f5a7d;font-size:20px;font-weight:700;animation:auto-save-tick 2s ease-out forwards}
 html body .auto-save-mark[data-state=failed]{color:#b23b2a;text-align:left}
 @keyframes auto-save-tick{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){html body .auto-save-mark[data-state=saved]{animation:none}}
 /* 0.6.0: with mouse and keyboard (Windows, desktop browsers) a text is confirmed with ✓ next to the field (autoSaveField). */
-html body .auto-save-confirm:not(#_):not(#__){display:flex;align-items:center;justify-content:center;margin:.35rem 0 0 auto;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#2f7d4f;color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 6px #0000002a}
-html body .auto-save-confirm:not(#_):not(#__):hover{background:#256a41}
-html body .auto-save-confirm:not(#_):not(#__):focus-visible{outline:3px solid #2f7d4f66;outline-offset:2px}
-html body .auto-save-confirm[hidden]:not(#_):not(#__){display:none!important}
+.auto-save-confirm:not(#_):not(#__){display:flex;align-items:center;justify-content:center;margin:.35rem 0 0 auto;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#2f5a7d;color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 6px #0000002a}
+.auto-save-confirm:not(#_):not(#__):hover{background:#254b6a}
+.auto-save-confirm:not(#_):focus-visible{outline:3px solid #2f5a7d66;outline-offset:2px}
+.auto-save-confirm[hidden]:not(#_):not(#__){display:none!important}

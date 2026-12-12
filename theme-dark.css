@@ -3,9 +3,11 @@
    stylesheets, so this file overrides the visible surfaces one by one. Maps, photos and the slideshow keep
    their own (already dark) look; the accents stay orange and green. */
 :root[data-theme=dark]{
-  --d-page:#121715; --d-surface:#1a211f; --d-surface2:#222b28; --d-raised:#2b3531; --d-border:#3a4843;
-  --d-text:#ebe4d6; --d-muted:#b2a998; --d-green:#9fd3bd; --d-accent:#f2a052; --d-link:#ff9d88;
-  --ink:#ebe4d6; --paper:#121715; --pine:#9fd3bd; --muted:#a3ada7; --line:#3a4843;
+  --d-page:#0e1726; --d-surface:#142033; --d-surface2:#1b2a40; --d-raised:#22334c; --d-border:#2c3f5a;
+  --d-text:#edf2f8; --d-muted:#b4c0d0; --d-green:#4fc3b1; --d-accent:#e0b04b; --d-link:#e0b04b;
+  --ink:#edf2f8; --paper:#0e1726; --pine:#4fc3b1; --muted:#9aa7bb; --note-bg:#33240f; --note-line:#6b4a1e; --line:#2c3f5a;
+  /* 1.0.3 colour tokens: set only here, the light look uses the fallback in each rule (tools/css-tokens.cjs). */
+  --surface:#1b2a40; --surface-soft:#22334c; --sheet:#142033; --ink-soft:#b4c0d0; --field-line:#2c3f5a; --brand-ink:#9cc3e6;
   color-scheme:dark;
   /* The page root too: below a short page (e.g. collapsed settings) the light root background showed as a white band. */
   background:var(--d-page);
@@ -16,7 +18,7 @@
 :root[data-theme=dark] :is(#app,.library-page,.settings-page,.station-page,.unified-day-page,.help-page,.import-page,.native-settings,.map-page .hero-copy,.native-archive,.native-welcome):not(#_):not(#__){background:var(--d-page)!important;color:var(--d-text)!important}
 
 /* Fixed header lines */
-:root[data-theme=dark] :is(.page-topbar,.trip-topbar,.trip-day-heading):not(#_):not(#__){background:rgba(18,23,21,.95)!important;box-shadow:0 1px 0 var(--d-border)!important;border-color:var(--d-border)!important}
+:root[data-theme=dark] :is(.page-topbar,.trip-topbar,.trip-day-heading):not(#_):not(#__){background:rgba(14,19,27,.95)!important;box-shadow:0 1px 0 var(--d-border)!important;border-color:var(--d-border)!important}
 
 /* Cards and panels */
 :root[data-theme=dark] :is(.trip-card,.import-card,.settings-area,.help-card,.unified-day-overview,.unified-day-header,.station-page-head,.station-layout,.station-note-section,.archive-connection-status,.trip-search,.admin-accounts,.all-trips-guest-access,.share-sheet,.native-save-status,.native-swipe-guide,.journey-more[open],.native-journey-more[open] > :not(summary)):not(#_):not(#__){background:var(--d-surface)!important;border-color:var(--d-border)!important;color:var(--d-text)!important;box-shadow:none!important}
@@ -27,8 +29,7 @@
 
 /* Day cards: the chosen day keeps a warm orange tone */
 :root[data-theme=dark] .journey-day-card:not(#_):not(#__){background:var(--d-surface2)!important;border-color:var(--d-border)!important;color:var(--d-text)!important}
-:root[data-theme=dark] .journey-day-card:is([aria-current],[aria-pressed=true],.active,.selected,:first-child[aria-selected=true]):not(#_):not(#__),
-:root[data-theme=dark] .journey-day-card.is-active:not(#_):not(#__){background:#4a3520!important;border-color:var(--d-accent)!important}
+:root[data-theme=dark] .journey-day-card:is([aria-current],[aria-pressed=true],.active,.selected,:first-child[aria-selected=true]):not(#_):not(#__){background:#20304a!important;border-color:var(--d-accent)!important}
 
 /* Text inside the content */
 :root[data-theme=dark] :is(#app,dialog:not(.media-lightbox),.native-save-status) :is(h1,h2,h3,h4,p,strong,b,span,summary,label,small,li,dt,dd,legend,figcaption):not(.station-symbol):not(.station-symbol *):not(.leaflet-container *):not(.menu-caption):not(#_){color:var(--d-text)!important}
@@ -38,18 +39,18 @@
 
 /* Form fields */
 :root[data-theme=dark] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea):not(#_):not(#__){background:var(--d-surface2)!important;color:var(--d-text)!important;border-color:var(--d-border)!important}
-:root[data-theme=dark] :is(input,select,textarea)::placeholder{color:#8d8678}
+:root[data-theme=dark] :is(input,select,textarea)::placeholder{color:#78808d}
 
 /* Buttons in the content (not the bottom menu, the slideshow or the maps) */
 :root[data-theme=dark] #app button:not(.primary):not(.native-icon-button):not(.journey-day-card):not(.leaflet-container button):not(#_),
 :root[data-theme=dark] dialog:not(.media-lightbox) button:not(.primary):not(#_){background:var(--d-surface2);color:var(--d-text);border-color:var(--d-border)}
-:root[data-theme=dark] :is(.edit-link,.trip-open,.search-reset,.back,.help-back,.station-map-link):not(#_):not(#__){background:#2a211d!important;color:var(--d-link)!important;border-color:#6a3b30!important}
-:root[data-theme=dark] :is(.primary,button.primary,a.primary):not(#_):not(#__){background:#e9dcc6!important;color:#1d1a16!important;border-color:#e9dcc6!important}
-:root[data-theme=dark] :is(.danger,button.danger):not(#_):not(#__){background:#5b1f1a!important;color:#ffd9d3!important;border-color:#a4302a!important}
+:root[data-theme=dark] :is(.edit-link,.trip-open,.search-reset,.back,.help-back,.station-map-link):not(#_):not(#__){background:#1d222a!important;color:var(--d-link)!important;border-color:#30466a!important}
+:root[data-theme=dark] :is(.primary,button.primary,a.primary):not(#_):not(#__){background:#c6d3e9!important;color:#16191d!important;border-color:#c6d3e9!important}
+:root[data-theme=dark] :is(.danger,button.danger):not(#_):not(#__){background:#5b1f1a!important;color:#dfe7f3!important;border-color:#a4302a!important}
 :root[data-theme=dark] :is(button.selected,.station-preview):not(#_):not(#__){background:var(--d-raised)!important;color:var(--d-text)!important}
 
 /* Trip card covers without a photo and placeholders */
-:root[data-theme=dark] :is(.trip-cover,.station-preview,.station-thumb):not(#_){background-color:var(--d-raised)!important}
+:root[data-theme=dark] :is(.trip-cover,.station-preview):not(#_){background-color:var(--d-raised)!important}
 :root[data-theme=dark] :is(.archive-account-button,.archive-account-line button):not(#_):not(#__){background:transparent!important;border-color:transparent!important;color:var(--d-muted)!important}
 
 /* Members & rights (admin accounts, import rights, reviews, guests): rows and guest chips. */
@@ -65,7 +66,37 @@
 /* Edit mode (0.4.1): trip editor sections, station photo tools and their inputs stay readable in dark mode. */
 :root[data-theme=dark] :is(.trip-editor-inline,.trip-management,.station-layout,.station-management,.unified-day-page) :is(summary,button:not(.primary):not(.danger):not(.trip-editor-delete),input:not([type=checkbox]):not([type=radio]),textarea,select):not(#_):not(#__){background:var(--d-surface2)!important;color:var(--d-text)!important;border-color:var(--d-border)!important}
 :root[data-theme=dark] :is(.trip-management-section,.trip-management-body,.trip-overview-management,.trip-editor-tools):not(#_):not(#__){background:transparent!important;color:var(--d-text)!important}
-:root[data-theme=dark] :is(.media-remove-bar,.manual-route-editor,.station-media-tools,.station-media-actions,.trip-map-editinfo,.trip-map-editbar):not(#_):not(#__){background:var(--d-surface)!important;color:var(--d-text)!important;border-color:var(--d-border)!important}
+:root[data-theme=dark] :is(.media-remove-bar,.manual-route-editor,.trip-map-editinfo,.trip-map-editbar):not(#_):not(#__){background:var(--d-surface)!important;color:var(--d-text)!important;border-color:var(--d-border)!important}
 :root[data-theme=dark] :is(.media-remove-bar,.manual-route-editor) :is(p,span,label,strong,.hint):not(#_):not(#__){color:var(--d-text)!important}
 /* 0.4.2: a light text cursor on dark fields (the light theme sets a dark cursor in actions.css). */
-:root[data-theme=dark] :is(input,textarea,[contenteditable="true"]):not(#_){caret-color:var(--d-text,#f1ece2)!important}
+:root[data-theme=dark] :is(input,textarea,[contenteditable="true"]):not(#_){caret-color:var(--d-text,#e2e8f1)!important}
+
+/* 0.7.0: trip status badge (e.g. "Wird automatisch übertragen") – the light design fills it with a pale
+   background, which left light text on light ground in dark mode. */
+:root[data-theme=dark] .native-trip-presence:not(#_):not(#__):not(#___){background:transparent!important;color:var(--d-green)!important}
+:root[data-theme=dark] .native-trip-presence:is([data-state=local],[data-state=pending],[data-state=onedrive]):not(#_):not(#__):not(#___){background:#1a263a!important;color:var(--d-accent)!important}
+:root[data-theme=dark] .native-trip-presence:is([data-state=server],[data-state=conflict]):not(#_):not(#__):not(#___){background:#1d293d!important;color:#a8bdde!important}
+:root[data-theme=dark] .native-trip-presence[data-state=unknown]:not(#_):not(#__):not(#___){color:var(--d-muted)!important}
+/* 0.8: sheets and short help in Nacht & Messing. */
+:root[data-theme=dark] dialog.native-sheet:not(#_):not(#__){background:#142033!important;color:#edf2f8!important}
+:root[data-theme=dark] dialog.native-sheet:not(#_)::before{background:#3a4e6b}
+:root[data-theme=dark] .native-sheet-close:not(#_):not(#__){background:#22334c;color:#edf2f8}
+:root[data-theme=dark] :is(.native-sheet-lead,.native-sheet-choice-text span,.native-sheet-more p):not(#_):not(#__):not(#___){color:#b4c0d0!important}
+:root[data-theme=dark] .native-sheet-choice:not(#_):not(#__){background:#1b2a40;border-color:#2c3f5a;color:#edf2f8}
+:root[data-theme=dark] .native-sheet-choice:not(#_):is(:hover,:focus-visible){border-color:#e0b04b}
+:root[data-theme=dark] .native-sheet-choice-icon:not(#_){background:#4fc3b1;color:#0e1726}
+:root[data-theme=dark] .native-sheet-choice:first-of-type .native-sheet-choice-icon:not(#_){background:#e0b04b;color:#1a1406}
+:root[data-theme=dark] .native-sheet-more summary:not(#_):not(#__):not(#___){color:#e0b04b!important}
+/* 1.0.2 (84): "Fotos/Videos holen" and "Alte Reisen finden" - the white boxes kept their light background under light text. */
+:root[data-theme=dark] .native-photo-trips-check input:not(#_){accent-color:#4fc3b1;color-scheme:dark}
+:root[data-theme=dark] .native-photo-trips-existing:not(#_){color:#e0b04b}
+/* Source chips in "Reisen holen" (iPhone / OneDrive / Website) kept their light background under light text. */
+:root[data-theme=dark] .native-sheet-choice-text .native-source-chip:not(#_):not(#__):not(#___){background:#22334c!important;color:#edf2f8!important}
+/* 1.0.2 (85): the map area of a trip kept its light background, visible when there is no map (no GPS data). */
+:root[data-theme=dark] .route-panel:not(#_):not(#__){background:#0e1726}
+:root[data-theme=dark] .route-map.route-map-empty:not(#_):not(#__){color:#b4c0d0!important}
+:root[data-theme=dark] .native-manage-delete:not(#_):not(#__):not(#___){color:#ff8a7a!important}
+:root[data-theme=dark] .native-manage-status:not(#_):not(#__){background:#33240f;border-color:#6b4a1e;color:#edf2f8}
+:root[data-theme=dark] .native-quick-help:not(#_):not(#__){background:#12303a;color:#edf2f8}
+:root[data-theme=dark] .native-quick-help::before{border-color:#4fc3b1;color:#4fc3b1}
+:root[data-theme=dark] .native-journey-nav .native-new-trip-button:not(#_):not(#__) svg{background:#e0b04b;color:#1a1406}

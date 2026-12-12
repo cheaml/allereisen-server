@@ -27,8 +27,6 @@ return [
   // Several e-mail addresses if the person signs in with more than one account.
   // Example: 'personal_pages' => ['anna' => ['name' => 'Anna', 'emails' => ['anna@example.org']]],
   'personal_pages' => [],
-  // Optional: shared Microsoft sign-in with sister sites on one domain (api/shared-sso.php), e.g. '.example.org'.
-  // 'shared_cookie_domain' => '.example.org',
   // Optional: photos for a family website (api/family-photos.php, e.g. a Joomla "Fotoschachtel" module).
   // At least 32 random characters, the same value in the family site's module settings; empty = switched off.
   // Each family member sees there only the trips they may see here.
@@ -36,7 +34,26 @@ return [
   // Dropbox OAuth callback: app_url + /api/dropbox.php
   'dropbox_client_id' => '',
   'dropbox_client_secret' => '',
+  // Microsoft sign-in and OneDrive (optional since 0.8): leave both empty for a server without Microsoft, then
+  // password_login and mail_from are needed and trips come from the iPhone app (photo store below).
   'microsoft_client_id' => 'MICROSOFT_APPLICATION_ID',
+  // Optional (0.8): sign-in with e-mail and password for owners without a Microsoft account (photos only on the
+  // iPhone / in iCloud). For addresses in admin_emails and accounts with import rights. Passwords are set through a
+  // one-time link: by mail (needs mail_from) or with php tools/password-link.php ADDRESS on the server.
+  'password_login' => false,
+  // Optional (0.8): sender address of this server's domain for mails without Microsoft (password links, invitations).
+  'mail_from' => '',
+  // Optional (0.8): photo store for trips from the iPhone's photos (servers without OneDrive, or owners without it).
+  // The iPhone app uploads a web copy (about 2000 px) and a preview per photo, of videos only the preview.
+  // A folder OUTSIDE the web root, writable for PHP; run api/migration-media-uploads.sql first. Include it in backups.
+  'upload_storage' => null,      // e.g. '/home/USER/reise-media/SITE'
+  'upload_quota_mb' => 5120,     // limit for the whole server (5 GB)
+  // Optional (0.8): "Mit Apple anmelden" for owners whose photos are only on the iPhone / in iCloud.
+  // Apple Developer: Services ID (with Sign in with Apple, domain and return URL https://SITE/api/apple-callback.php),
+  // a key with Sign in with Apple (.p8 file, keep it outside the web root). Run api/migration-apple-login.sql first.
+  // Example: 'apple_login' => ['client_id' => 'org.example.reisen.web', 'team_id' => 'ABCDE12345',
+  //                            'key_id' => 'FGHIJ67890', 'private_key_file' => '/home/USER/private/AuthKey_FGHIJ67890.p8'],
+  'apple_login' => null,
   'microsoft_client_secret' => 'MICROSOFT_CLIENT_SECRET',
   // Einmalig erzeugen: openssl rand -hex 32
   'encryption_key' => '64_HEX_CHARACTERS_FROM_OPENSSL_RAND',

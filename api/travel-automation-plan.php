@@ -22,13 +22,14 @@ function travel_settings(array $input):array {
     $defaults=['enabled'=>false,'smallPhotos'=>false,'frequentRuns'=>false,'timezone'=>'Europe/Vienna','radiusKm'=>30,'extraHomes'=>[],
         'quietDays'=>0,'homeBreakHours'=>0,'stationRadiusKm'=>0.3,'homeName'=>'',
         'minPhotoShortSide'=>TRAVEL_DEFAULT_PHOTO_SIDE,'minVideoShortSide'=>TRAVEL_DEFAULT_VIDEO_SIDE,
-        'sourceFolder'=>'Photos/Eigene Aufnahmen','startAt'=>null,'backfillFrom'=>null,'backfillUntil'=>null,
+        'sourceFolder'=>'Photos/Eigene Aufnahmen','startAt'=>null,'backfillFrom'=>null,'backfillUntil'=>null,'backfillTrips'=>true,
         'scanItemsPerRun'=>2000,'mediaPerRun'=>10,'maxRunSeconds'=>480];
     $legacy=['targetFolder','cleanupEnabled','storageMode'];
     if(array_diff(array_keys($input),array_merge(array_keys($defaults),['ownerEmail','home','exiftool','perl'],$legacy)))throw new InvalidArgumentException('unknown_setting');
     $s=array_diff_key(array_replace($defaults,$input),array_flip($legacy));
     // frequentRuns: also run during the day (every cron run, usually five minutes), including today's captures.
-    foreach(['enabled','smallPhotos','frequentRuns'] as $k)if(!is_bool($s[$k]))throw new InvalidArgumentException('invalid_switch');
+    // backfillTrips=false (1.0.1, "Nur Aufnahmen in vorhandene Reisen"): the catch-up period proposes no new trips.
+    foreach(['enabled','smallPhotos','frequentRuns','backfillTrips'] as $k)if(!is_bool($s[$k]))throw new InvalidArgumentException('invalid_switch');
     if(!filter_var($s['ownerEmail']??null,FILTER_VALIDATE_EMAIL))throw new InvalidArgumentException('owner_email_required');
     if(!is_string($s['timezone'])||!in_array($s['timezone'],DateTimeZone::listIdentifiers(),true))throw new InvalidArgumentException('invalid_timezone');
     foreach(['startAt','backfillFrom','backfillUntil'] as $key)if($s[$key]!==null&&travel_timestamp($s[$key])===null)throw new InvalidArgumentException('invalid_start_time');
@@ -206,7 +207,7 @@ function travel_plan(array $events,array &$trips,array $rules=[]):array {
             $counts=[];foreach($located as $event){$name=travel_place_name($event['place']??'Reise');$counts[$name]=($counts[$name]??0)+1;}
             $place=travel_place_name($first['place']??'Reise');foreach($counts as $name=>$count)if($count>$counts[$place])$place=$name;
             $date=new DateTimeImmutable($first['media']['takenAt']);
-            $tripId=automation_uuid();$trips[$tripId]=['id'=>$tripId,'title'=>$place.' '.$date->format('Y'),'targetPath'=>'reise://'.$tripId,'first'=>$first['capture'],'last'=>$first['capture']];
+            $tripId=automation_uuid();$trips[$tripId]=['id'=>$tripId,'title'=>$place.' '.$date->format('Y'),'autoTitle'=>$place.' '.$date->format('Y'),'targetPath'=>'reise://'.$tripId,'first'=>$first['capture'],'last'=>$first['capture']];
         }
         foreach($rows as $id=>$event){$assignments[$id]=$tripId;$trips[$tripId]['first']=min($trips[$tripId]['first'],$event['capture']);$trips[$tripId]['last']=max($trips[$tripId]['last'],$event['capture']);}
     }

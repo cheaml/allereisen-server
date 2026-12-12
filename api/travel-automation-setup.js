@@ -63,3 +63,8 @@ for(const choice of document.querySelectorAll('.review-trip'))choice.addEventLis
 
 // Buttons with far-reaching effects ask first (no inline handlers: the site CSP forbids them).
 for(const button of document.querySelectorAll('button[data-confirm]'))button.addEventListener('click',event=>{if(!confirm(button.dataset.confirm))event.preventDefault();});
+
+// 0.8.0: the app opens this page with #nachholen ("Zeitraum nachholen" in "Neue Reise"): open that section and show it.
+// 1.0: found trips of a catch-up period waiting for the choice come first.
+if(location.hash==='#nachholen'&&document.getElementById('vorschlaege'))document.getElementById('vorschlaege').scrollIntoView({block:'start'});
+else if(location.hash==='#nachholen'){const section=document.getElementById('nachholen');if(section){section.open=true;section.scrollIntoView({block:'start'});section.querySelector('input[name=backfillFrom]')?.focus({preventScroll:true});}}

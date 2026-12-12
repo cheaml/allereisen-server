@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/account-kind.php';
 function trip_owner_auto_approved(PDO $db,int $owner): bool {
     global $config;
     if(defined('ATLAS_LOCAL_MODE')&&ATLAS_LOCAL_MODE)return true;
@@ -13,7 +14,7 @@ function user_can_approve_trips(PDO $db,int $user): bool {
 }
 function trip_visibility_sql(PDO $db,int $user,string $alias='t'): string {
     if(user_can_approve_trips($db,$user))return '1=1';
-    $own=($_SESSION['auth_method']??'')==='microsoft'?' OR '.$alias.'.user_id='.(int)$user:'';
+    $own=full_login_method($_SESSION['auth_method']??'')?' OR '.$alias.'.user_id='.(int)$user:'';
     return '('.$alias.".publication_status='approved'".$own.')';
 }
 function trip_review_manage(PDO $db,int $actor,string $method,array $input,string $csrf): array {

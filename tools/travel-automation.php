@@ -32,7 +32,10 @@ try{
     $lock=fopen($private.'/worker.lock','c');if(!$lock||!flock($lock,LOCK_EX|LOCK_NB)){echo '{"status":"busy"}'.PHP_EOL;exit(0);}
     if($mode==='status'){$path=$private.'/status.json';echo is_file($path)?file_get_contents($path).PHP_EOL:'{"status":"not_run"}'.PHP_EOL;exit(0);}
     if($mode==='run'&&!$s['enabled']){echo '{"status":"disabled"}'.PHP_EOL;exit(0);}
-    $config=require $root.'/api/config.php';$dbFactory=static fn():PDO=>new PDO($config['db_dsn'],$config['db_user'],$config['db_password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$db=$dbFactory();
+    $config=require $root.'/api/config.php';
+    // 7b: a server without a Microsoft app has no OneDrive: the automation has nothing to do (no error in the log).
+    require_once $root.'/api/account-kind.php';if(!microsoft_login_enabled($config)&&$mode!=='install-schema'){echo '{"status":"microsoft_not_configured","jobsStarted":false}'.PHP_EOL;exit(0);}
+    $dbFactory=static fn():PDO=>new PDO($config['db_dsn'],$config['db_user'],$config['db_password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$db=$dbFactory();
     if($mode==='install-schema'){
         foreach(['migration-automation.sql','migration-travel-automation.sql','migration-original-references.sql'] as $file){
             $sql=preg_replace('/^--[^\r\n]*(?:\r?\n|$)/m','',(string)file_get_contents($root.'/api/'.$file));
@@ -56,9 +59,11 @@ try{
         $q=$db->prepare('SELECT worker_state_id FROM travel_automation_connections WHERE user_id=?');$q->execute([$owner['id']]);if(!hash_equals($stateId,(string)$q->fetchColumn()))throw new RuntimeException('worker_state_directory_changed');
     }
     // Camera photos: capture data from the OneDrive listing (no download); everything else: read the original.
-    $metadata=static function(array $chain)use($graph,$token,$scope,$private,$s,$root):array{$quick=travel_listing_metadata($chain[0])??(empty($s['smallPhotos'])?travel_listing_without_gps($chain[0],time()):null);$read=$quick!==null?['chain'=>$chain,'metadata'=>$quick,'downloaded'=>false]:pipeline_metadata(fn($path)=>$graph->get($path),$token,$chain,$scope,TravelGraph::FIELDS,$private,$s['exiftool'],$s['perl']);$m=$read['metadata'];$read['place']=isset($m['latitude'],$m['longitude'])?pipeline_place((float)$m['latitude'],(float)$m['longitude'],$root.'/map-labels'):'Reise';return $read;};
+    $metadata=static function(array $chain)use($graph,$token,$scope,$private,$s,$root):array{$quick=travel_listing_metadata($chain[0])??(empty($s['smallPhotos'])?travel_listing_without_gps($chain[0],time()):null);$read=$quick!==null?['chain'=>$chain,'metadata'=>$quick,'downloaded'=>false]:pipeline_metadata(fn($path)=>$graph->get($path),$token,$chain,$scope,TravelGraph::FIELDS,$private,$s['exiftool'],$s['perl']);$m=$read['metadata'];$read['place']=isset($m['latitude'],$m['longitude'])?pipeline_place((float)$m['latitude'],(float)$m['longitude'],$root.'/map-labels',true):'Reise';return $read;};
     // Originals stay in place: verify the current source version/hash and bind it to the journey.
     $register=static function(array $job,array $trip)use($graph,$rootItem,$owner,$dbFactory,$token,$private,$s):array{
+        // 1.0.1: a file that is already in another trip of the owner (e.g. made in the app) is never registered a second time.
+        if(travel_already_in_trip($dbFactory(),(int)$owner['id'],(string)$trip['id'],$job['media'])!==null)return ['status'=>'imported','dropped'=>'already-in-trip'];
         $jobScope=new TravelOneDriveScope($rootItem,$job['sourceFolder']);$trip['participants']=travel_owner_participant($private);
         return automation_register_original($dbFactory(),(int)$owner['id'],$token,$job,$trip,$jobScope,fn($path)=>$graph->get($path),TravelGraph::FIELDS,$private,$s['exiftool'],$s['perl']);
     };
@@ -67,6 +72,11 @@ try{
     $outcome=$runner->run($source,new DateTimeImmutable('now'),$mode==='dry-run');
     // 0.6.1: stations the automation made carry only their date; they get their place name here, so the website and the
     // family page show it even when the iPhone app is not opened. Best effort: a failure never fails the run.
-    if($mode==='run'){try{require_once $root.'/api/station-names.php';$outcome['stationsNamed']=station_name_dated($dbFactory(),(int)$owner['id'],$config);$outcome['stationsWithoutPosition']=station_name_without_position($dbFactory(),(int)$owner['id']);}catch(Throwable){}}
+    if($mode==='run'){try{require_once $root.'/api/station-names.php';$outcome['stationsNamed']=station_name_dated($dbFactory(),(int)$owner['id'],$config);$outcome['stationsWithoutPosition']=station_name_without_position($dbFactory(),(int)$owner['id']);}catch(Throwable){}
+        // 1.0.1: trips still under their automatic title get the place of their named stations (see travel-trip-titles.php).
+        try{require_once $root.'/api/travel-trip-titles.php';$outcome['tripsRenamed']=travel_titles_from_stations($dbFactory(),(int)$owner['id'],$private,static fn():array=>json_decode((string)file_get_contents($private.'/state.json'),true,256,JSON_THROW_ON_ERROR));}catch(Throwable){}}
+    // 1.0.1: the cron log gets one short line per run; the list of planned captures (several hundred KB on a large
+    // archive, every 5 minutes) stays in status.json and journal.md only.
+    if(isset($outcome['planned'])&&is_array($outcome['planned']))$outcome['planned']=count($outcome['planned']);
     echo json_encode($outcome,JSON_UNESCAPED_SLASHES).PHP_EOL;
 }catch(Throwable $error){$reason=travel_reason($error);if(isset($private)&&is_dir($private)&&in_array($mode??'', ['run','dry-run'],true))travel_save($private.($mode==='dry-run'?'/preview-status.json':'/status.json'),['at'=>gmdate(DATE_ATOM),'status'=>'error','reason'=>$reason]);echo json_encode(['status'=>'error','reason'=>$reason]).PHP_EOL;exit(1);}

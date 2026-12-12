@@ -10,10 +10,9 @@ final class TravelReviewError extends RuntimeException {}
 /** The open review entry for a OneDrive item id, or null. */
 function travel_review_entry(string $privateDirectory,string $itemId):?array {
     if(!preg_match('/^[A-Za-z0-9!._-]{1,128}$/D',$itemId))return null;
-    $file=$privateDirectory.'/state.json';if(!is_file($file))return null;
-    $state=json_decode((string)file_get_contents($file),true);
-    $seen=$state['seen'][$itemId]??null;
-    return is_array($seen)&&!empty($seen['review'])&&empty($seen['manual'])?$seen:null;
+    // 1.0: from the small run summary (the state of a large archive is too big to read on every request).
+    $summary=travel_summary($privateDirectory);
+    return $summary!==null&&in_array($itemId,$summary['reviewOpen']??[],true)?['id'=>$itemId]:null;
 }
 
 /** Marks a review entry as settled by hand, under the worker lock so a running job cannot overwrite it. */
@@ -24,7 +23,7 @@ function travel_review_settle(string $privateDirectory,string $itemId,array $how
         $path=$privateDirectory.'/state.json';$state=json_decode((string)file_get_contents($path),true,256,JSON_THROW_ON_ERROR);
         if(!isset($state['seen'][$itemId]))throw new TravelReviewError('Diese Aufnahme steht nicht mehr zur Prüfung.');
         $state['seen'][$itemId]['review']=false;$state['seen'][$itemId]['manual']=$how+['at'=>gmdate(DATE_ATOM)];
-        travel_save($path,$state);
+        travel_save($path,$state);travel_summary_save($privateDirectory,$state);
     }finally{flock($lock,LOCK_UN);fclose($lock);}
 }
 
@@ -44,7 +43,7 @@ function travel_review_ignore_range(string $privateDirectory,string $from,string
             $time=travel_review_time($seen);if($time===null||$time<$first||$time>=$last)continue;
             $state['seen'][$id]['review']=false;$state['seen'][$id]['manual']=['action'=>'ignored','range'=>$from.'..'.$to,'at'=>gmdate(DATE_ATOM)];$count++;
         }
-        if($count)travel_save($path,$state);return $count;
+        if($count){travel_save($path,$state);travel_summary_save($privateDirectory,$state);}return $count;
     }finally{flock($lock,LOCK_UN);fclose($lock);}
 }
 
@@ -58,7 +57,7 @@ function travel_review_ignore_all(string $privateDirectory):int {
             if(empty($seen['review'])||!empty($seen['manual']))continue;
             $state['seen'][$id]['review']=false;$state['seen'][$id]['manual']=['action'=>'ignored','all'=>true,'at'=>gmdate(DATE_ATOM)];$count++;
         }
-        if($count)travel_save($path,$state);return $count;
+        if($count){travel_save($path,$state);travel_summary_save($privateDirectory,$state);}return $count;
     }finally{flock($lock,LOCK_UN);fclose($lock);}
 }
 
@@ -107,4 +106,55 @@ function travel_review_add(PDO $db,int $user,string $token,string $itemId,string
         $db->commit();
     }catch(Throwable $error){if($db->inTransaction())$db->rollBack();throw $error;}
     return true;
+}
+
+/** Sends the OneDrive thumbnail of a capture (the caller checked that it may be shown) or answers 404; ends the request.
+ * Used by the automation page (review cases, found trips) and by the app (device-sync travel-backfill-thumb). */
+function travel_review_send_thumb(PDO $db,array $config,int $owner,string $itemId,bool $large):never {
+    require_once __DIR__.'/mail.php';$token=graph_access_token($db,$config,$owner);
+    try{if(!$token)throw new TravelReviewError('no_token');[$image,$type]=travel_review_graph($token,'me/drive/items/'.rawurlencode($itemId).'/thumbnails/0/'.($large?'large':'small').'/content',true);}
+    catch(TravelReviewError){http_response_code(404);exit;}
+    header('Content-Type: '.(preg_match('~^image/[a-z0-9.+-]+$~',$type)?$type:'image/jpeg'));header('Cache-Control: private, max-age=3600');header('X-Content-Type-Options: nosniff');echo $image;exit;
+}
+
+/** 1.0: trips of a catch-up period waiting for the person's choice (from the small run summary). */
+function travel_choice_list(string $privateDirectory):array {return travel_summary($privateDirectory)['choices']??[];}
+
+/** Whether a OneDrive item belongs to a proposed trip (its preview may be shown). */
+function travel_choice_item(string $privateDirectory,string $itemId):bool {
+    if(!preg_match('/^[A-Za-z0-9!._-]{1,128}$/D',$itemId))return false;
+    foreach(travel_choice_list($privateDirectory) as $trip)if(in_array($itemId,$trip['items'],true))return true;
+    return false;
+}
+
+/** Settles the shown proposals: chosen ones (with their possibly changed titles) are made on the next run,
+ * the others are dropped - their captures are done and never offered again. Returns [made, dropped]. */
+function travel_choice_settle(string $privateDirectory,array $shown,array $chosen,array $titles):array {
+    $lock=fopen($privateDirectory.'/worker.lock','c');
+    if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))throw new TravelReviewError('Die Automatik läuft gerade. Bitte in einer Minute erneut versuchen.');
+    try{
+        $path=$privateDirectory.'/state.json';$state=json_decode((string)file_get_contents($path),true,256,JSON_THROW_ON_ERROR);
+        $made=0;$dropped=0;$at=gmdate(DATE_ATOM);
+        foreach(array_unique(array_map('strval',$shown)) as $tripId){
+            if(($state['trips'][$tripId]['choice']??null)!=='pending')continue;
+            if(in_array($tripId,array_map('strval',$chosen),true)){
+                $title=trim(preg_replace('/[\x00-\x1F\x7F]+/u',' ',(string)($titles[$tripId]??''))??'');
+                if($title!=='')$state['trips'][$tripId]['title']=mb_substr($title,0,120);
+                $state['trips'][$tripId]['choice']='chosen';$state['trips'][$tripId]['choiceAt']=$at;$made++;
+            }else{
+                $state['trips'][$tripId]['choice']='dropped';$state['trips'][$tripId]['choiceAt']=$at;$dropped++;
+                foreach($state['jobs'] as $id=>$job)if(($job['tripId']??null)===$tripId&&($job['status']??'')!=='imported'){$state['jobs'][$id]['status']='imported';$state['jobs'][$id]['dropped']='not-chosen';}
+            }
+        }
+        if($made||$dropped){travel_save($path,$state);travel_summary_save($privateDirectory,$state);}
+        return [$made,$dropped];
+    }finally{flock($lock,LOCK_UN);fclose($lock);}
+}
+
+/** Title of a trip of the person that already covers days of this period (e.g. made on the iPhone or from a folder), or null. */
+function travel_choice_existing(PDO $db,int $user,int $first,int $last,string $timezone):?string {
+    try{$zone=new DateTimeZone($timezone);}catch(Exception){$zone=new DateTimeZone('Europe/Vienna');}
+    $from=(new DateTimeImmutable('@'.$first))->setTimezone($zone)->format('Y-m-d');$until=(new DateTimeImmutable('@'.$last))->setTimezone($zone)->format('Y-m-d');
+    $q=$db->prepare('SELECT title FROM trips WHERE user_id=? AND COALESCE(manual_starts_on,starts_on) IS NOT NULL AND COALESCE(manual_starts_on,starts_on)<=? AND COALESCE(manual_ends_on,ends_on,manual_starts_on,starts_on)>=? ORDER BY COALESCE(manual_starts_on,starts_on) LIMIT 1');
+    $q->execute([$user,$until,$from]);$title=$q->fetchColumn();return is_string($title)?$title:null;
 }

@@ -42,7 +42,7 @@ if($action==='request-link') {
   $q=$db->prepare('SELECT COUNT(*) FROM trip_invitations WHERE LOWER(email)=? AND accepted_at IS NULL AND created_at>DATE_SUB(NOW(),INTERVAL 2 MINUTE)');$q->execute([$email]);
   if(!(int)$q->fetchColumn()){
       $q=$db->query('SELECT u.id FROM users u JOIN oauth_tokens o ON o.user_id=u.id WHERE u.is_admin=1 AND u.microsoft_id IS NOT NULL ORDER BY u.id LIMIT 1');$senderId=(int)$q->fetchColumn();
-      if(!$senderId)auth_result(['error'=>'Der E-Mail-Versand ist derzeit nicht verfügbar.'],503);
+      if(!$senderId&&!host_mail_available($config))auth_result(['error'=>'Der E-Mail-Versand ist derzeit nicht verfügbar.'],503); // 0.8: else host mail
       $token=bin2hex(random_bytes(32));$id=uuid();
       $q=$db->prepare('INSERT INTO trip_invitations(id,trip_id,email,token_hash,expires_at) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL 15 MINUTE))');$q->execute([$id,$trip['trip_id'],$email,hash('sha256',$token)]);
       $url=rtrim((string)$config['app_url'],'/').'/api/invite.php?token='.rawurlencode($token);

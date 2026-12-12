@@ -1,6 +1,7 @@
 CREATE TABLE users (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   microsoft_id VARCHAR(128) NULL UNIQUE,
+  apple_id VARCHAR(255) NULL UNIQUE,
   email VARCHAR(320) NULL UNIQUE,
   display_name VARCHAR(255) NULL,
   is_admin TINYINT(1) NOT NULL DEFAULT 0,
@@ -135,6 +136,21 @@ CREATE TABLE media_items (
   UNIQUE KEY media_source_identity (trip_id, source_provider, source_item_id),
   UNIQUE KEY onedrive_per_trip (trip_id, onedrive_item_id),
   INDEX media_by_stop_time (trip_id, stop_id, taken_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- 0.8: photo store of trips from the iPhone (see api/media-uploads.php)
+CREATE TABLE media_uploads (
+  media_id CHAR(36) NOT NULL,
+  kind VARCHAR(8) NOT NULL,
+  trip_id CHAR(36) NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  bytes INT UNSIGNED NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (media_id, kind),
+  INDEX uploads_by_trip (trip_id),
+  INDEX uploads_by_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 

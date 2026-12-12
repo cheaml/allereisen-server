@@ -8,6 +8,14 @@ $_SESSION['oauth_return_device_sync']=($_GET['device_sync']??'')==='1'
 $still=($_GET['still']??'')==='1';
 if($still&&(!lw_silent_allowed())){header('Location: ../login.html?still=0',true,303);exit;}
 $_SESSION['oauth_still']=$still;
+// 0.8: servers with e-mail/password ('password_login') or Sign in with Apple ('apple_login') first offer the ways to sign in
+// - also to the app's server connection. Microsoft goes on below with ?microsoft=1.
+require_once __DIR__.'/apple.php';require_once __DIR__.'/password.php';
+// 7b: without a Microsoft app (no microsoft_client_id) the choice page is the only way, also for ?microsoft=1.
+$microsoft=microsoft_login_enabled($config);
+if($still&&!$microsoft){header('Location: ../login.html?still=0',true,303);exit;}
+if(!$still&&(apple_settings($config)||password_login_enabled($config))&&(($_GET['microsoft']??'')!=='1'||!$microsoft)){require __DIR__.'/login-choice.php';exit;}
+if(!$microsoft){http_response_code(503);exit('Auf diesem Server ist keine Anmeldung eingerichtet.');}
 $state=bin2hex(random_bytes(24)); $verifier=rtrim(strtr(base64_encode(random_bytes(48)),'+/','-_'),'=');
 $_SESSION['oauth_state']=$state; $_SESSION['pkce_verifier']=$verifier;
 $challenge=rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'=');

@@ -23,17 +23,20 @@ function pipeline_folder_name(string $taken,string $place):string {
     $place=trim(preg_replace('~[\\\\/\x00-\x1f%]+~u',' ',$place)??'');
     return $day.' '.($place!==''?$place:'Reise');
 }
-function pipeline_place(float $lat,float $lon,string $directory):string {
-    $best=INF;$name='Reise';$y=(int)floor($lat/5);$x=(int)floor($lon/5);
+/** Nearest city within 75 km. 1.0.1 ($landmarks, travel automation): a mountain or lake within 5 km that is nearer than
+ * that city names the place instead (photos on the Schneeberg are "Schneeberg", not the town 20 km away). */
+function pipeline_place(float $lat,float $lon,string $directory,bool $landmarks=false):string {
+    $best=INF;$name='Reise';$near=5.0;$mark=null;$y=(int)floor($lat/5);$x=(int)floor($lon/5);
     for($dy=-1;$dy<=1;$dy++)for($dx=-1;$dx<=1;$dx++){
         $path=$directory.'/'.($y+$dy).'_'.($x+$dx).'.json';if(!is_file($path))continue;
         $data=json_decode((string)file_get_contents($path),true,128,JSON_THROW_ON_ERROR);
-        foreach($data['features']??[] as $row){if(($row[4]??null)!=='city')continue;
+        foreach($data['features']??[] as $row){$kind=$row[4]??null;if($kind!=='city'&&(!$landmarks||($kind!=='mountain'&&$kind!=='lake')))continue;
             $distance=hypot(($lat-$row[2])*111.32,($lon-$row[3])*111.32*cos(deg2rad($lat)));
+            if($kind!=='city'){if($distance<=$near&&trim((string)($row[5]?:$row[1]))!==''){$near=$distance;$mark=trim((string)($row[5]?:$row[1]));}continue;}
             if($distance<$best&&$distance<=75){$best=$distance;$name=trim((string)($row[5]?:$row[1]));}
         }
     }
-    return $name;
+    return $mark!==null&&$near<$best?$mark:$name;
 }
 function pipeline_due(DateTimeImmutable $now,?string $lastDay):bool {
     $local=$now->setTimezone(new DateTimeZone('Europe/Vienna'));
