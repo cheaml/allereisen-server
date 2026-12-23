@@ -14,6 +14,7 @@ Der Server ist die optionale gemeinsame Basis für die AlleReisen-Apps (iPhone/i
 - Besitzer bearbeiten ihre eigenen Reisen, Administratoren alle; App-Verwaltung (Konten, Rechte, Server) nur für Administratoren
 - Konto selbst löschen (Website und Apps), inklusive eigener Reisen und Vorschaubilder
 - Geräteanbindung für die iOS- und Windows-App (Lesen fremder Reisen, Übernahme eigener Reisen)
+- Optional: Suche nach Bildinhalten und Personen sowie „Fotos mit …“ über alle lesbaren Reisen, mit selbst erzeugten Stichwörtern ([docs/BILDSUCHE.md](docs/BILDSUCHE.md))
 - Optional: Wetter der Reisetage, Fotoautomatik für OneDrive (standardmäßig aus)
 
 ## Voraussetzungen (Kurzfassung)

@@ -237,7 +237,7 @@ window.ReiseI18n?.register({
     'Reisen filtern': 'Filter trips',
     'Reisen auf der Weltkarte filtern': 'Filter trips on the world map',
     'Reisen durchsuchen': 'Search trips',
-    'z. B. Asien 2018 Elena': 'e.g. Asia 2018 Elena',
+    'z. B. Asien 2018 Anna': 'e.g. Asia 2018 Anna',
     'Keywords, Jahr oder Teilnehmer': 'Keywords, year or participants',
     'Titel, Beschreibung oder Ort': 'Title, description or place',
     'Name eingeben': 'Enter name',

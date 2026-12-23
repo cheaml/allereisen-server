@@ -34,7 +34,7 @@
     const form = document.createElement('form'); form.className = 'trip-search'; form.setAttribute('role', 'search'); form.setAttribute('aria-label', surface === 'map' ? 'Reisen auf der Weltkarte filtern' : 'Reisen durchsuchen');
     const unified = surface === 'map';
     form.innerHTML = (unified
-      ? '<label>Keywords, Jahr oder Teilnehmer<input type="search" name="query" placeholder="z. B. Asien 2018 Elena" maxlength="250"></label>'
+      ? '<label>Keywords, Jahr oder Teilnehmer<input type="search" name="query" placeholder="z. B. Asien 2018 Anna" maxlength="250"></label>'
       : '<label>Keywords<input type="search" name="keyword" placeholder="Titel, Beschreibung oder Ort" maxlength="250"></label><label>Jahr<select name="year"><option value="all">Alle Jahre</option></select></label><label>Teilnehmer<input type="search" name="participant" placeholder="Name eingeben" maxlength="250"></label>') + '<button type="button" class="secondary search-reset">Zurücksetzen</button>';
     if (unified) form.elements.query.value = state.query || [state.keyword, state.year !== 'all' ? state.year : '', state.participant].filter(Boolean).join(' ');
     else {
