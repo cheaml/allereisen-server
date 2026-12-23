@@ -36,6 +36,7 @@
     secondary('Hilfe','help',()=>go('#hilfe'));
    }else{
     action('Weltkarte','world',()=>go('#home'),'#home');action('Alle Reisen','archive',()=>{if(hash==='#library')refresh();else go('#library');},'#library');
+    action('Fotos mit …','photos',()=>go('#fotos'),hash.startsWith('#fotos')?hash:'#fotos');
     if(access.loggedIn&&!access.isLocal)action('Einstellungen','gear',()=>go('#settings'),'#settings');
 
     action('Hilfe','help',()=>go('#hilfe'),'#hilfe');
