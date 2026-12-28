@@ -1,6 +1,8 @@
 # Versionsstand
 
-Server zu den Apps **0.2.68** (November 2026). Enthält Geräteabgleich, revisionsgesicherte Sammelübernahme, Serverdiagnose, Rechte- und Gästeverwaltung, Kontoangaben für die App-Anzeige, Kontolöschung durch die Nutzer selbst, Kontowahl beim Verbinden einer App sowie die Trennung von App-Verwaltung (Administratoren) und Reiseverwaltung (Besitzer). Installation und Grenzen: INSTALLATION.md und APPS.md.
+Serverstand vom **20.12.2026** (nach 1.0.2): neu sind die Suche nach Bildinhalten und Personen und die Seite „Fotos mit …“ (BILDSUCHE.md). Dafür ist `api/migration-media-labels.sql` nötig; sonst gibt es keine Schemaänderung gegenüber 1.0.2.
+
+Erste öffentliche Fassung war der Server zu den Apps **0.2.68** (November 2026). Enthalten sind Geräteabgleich, revisionsgesicherte Sammelübernahme, Serverdiagnose, Rechte- und Gästeverwaltung, Kontoangaben für die App-Anzeige, Kontolöschung durch die Nutzer selbst, Kontowahl beim Verbinden einer App sowie die Trennung von App-Verwaltung (Administratoren) und Reiseverwaltung (Besitzer). Installation und Grenzen: INSTALLATION.md und APPS.md.
 
 Lizenz: AGPL-3.0 für den eigenen Code; Fremdkomponenten siehe THIRD-PARTY.md.
 

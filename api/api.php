@@ -21,6 +21,8 @@ if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   $fields.=',(t.user_id='.(int)$userId.') AS can_import';
   $fields=str_replace(['COALESCE(t.starts_on,','COALESCE(t.ends_on,'],['COALESCE('.$manualStart.'t.starts_on,','COALESCE('.$manualEnd.'t.ends_on,'],$fields);
   if($manualDates)$fields.=',t.manual_starts_on,t.manual_ends_on';
+  // 1.1: labels on the photos (contents, persons) become searchable through trip-search.js.
+  require_once __DIR__.'/media-labels.php';$fields.=labels_trip_search_field($db);
   $orderBy="COALESCE({$manualStart}t.starts_on,$firstPhoto,t.created_at) DESC";
   // Personal travel page (?person=anna): only that person's trips; who may see which trip stays the same.
   $person=isset($_GET['person'])?personal_page($db,$config,(string)$_GET['person']):null;
@@ -30,6 +32,7 @@ if ($action==='trips' && $_SERVER['REQUEST_METHOD']==='GET') {
   else {$allTrips=full_login_method($_SESSION['auth_method']??'microsoft')?1:0;$q=$db->prepare("SELECT $fields FROM trips t JOIN users u ON u.id=? WHERE $visibility AND (($allTrips=1 AND t.user_id=u.id) OR (?=1 AND EXISTS(SELECT 1 FROM all_trips_guest_access a WHERE LOWER(a.email)=LOWER(u.email))) OR EXISTS(SELECT 1 FROM trip_guest_access a WHERE a.trip_id=t.id AND LOWER(a.email)=LOWER(u.email))) ORDER BY $orderBy");$q->execute([$userId,$allTrips]);}
   json(['trips'=>$q->fetchAll()]+($person?['person'=>['slug'=>$person['slug'],'name'=>$person['name']]]:[]));
 }
+if ($action==='photos-with' && $_SERVER['REQUEST_METHOD']==='GET') { require_once __DIR__.'/photos-with.php'; photos_with($db,require_user()); } // 1.1: Fotos mit …
 if ($action==='map-stops' && $_SERVER['REQUEST_METHOD']==='GET') {
   $tripDateField=trip_manual_dates_supported($db)?'t.manual_starts_on':'NULL';
   $userId=require_user();

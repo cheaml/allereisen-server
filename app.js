@@ -2539,6 +2539,7 @@ function renderPage() {
   if (hash === '#hilfe') { helpMenu?.setAttribute('aria-current', 'page'); renderHelp(); return; }
   if (hash === '#admin') { go('#settings'); return; }
   if (hash === '#library') { library(); return; }
+  if (/^#fotos(?:\/|$)/.test(hash)) { headerTitle.textContent = 'FOTOS MIT …'; window.ReisePhotosWith?.render(app); return; } // 1.1
   worldMapPerson = null;
   const personal = hash.match(/^#reisen\/([a-z0-9-]{1,40})(\/karte)?$/);
   if (personal) { if (personal[2]) { worldMapPerson = personal[1]; home(); } else personalLibrary(personal[1]); return; }
